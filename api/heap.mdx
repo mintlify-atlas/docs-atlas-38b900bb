@@ -1,0 +1,398 @@
+---
+title: 'Heap Allocators'
+description: 'General-purpose heap memory allocators in Zig'
+---
+
+## Overview
+
+Zig provides several heap allocators optimized for different use cases. These allocators implement the standard `Allocator` interface and manage memory from the operating system.
+
+## DebugAllocator (GeneralPurposeAllocator)
+
+A safe allocator designed for development and debugging. Detects memory leaks, double frees, and use-after-free bugs.
+
+<Note>
+`GeneralPurposeAllocator` is deprecated and renamed to `DebugAllocator`.
+</Note>
+
+### Features
+
+- **Memory leak detection** with stack traces
+- **Double-free detection** with allocation and free stack traces
+- **Use-after-free protection** (never reuses addresses)
+- **Alignment validation**
+- **Configurable memory limits**
+- **Thread-safe** (configurable)
+- **Cross-platform**
+
+### Basic Usage
+
+```zig
+const std = @import("std");
+
+var gpa = std.heap.DebugAllocator(.{}){};
+defer {
+    const check = gpa.deinit();
+    if (check == .leak) {
+        @panic("memory leak detected");
+    }
+}
+
+const allocator = gpa.allocator();
+const data = try allocator.alloc(u8, 100);
+defer allocator.free(data);
+```
+
+### Configuration
+
+```zig
+pub const Config = struct {
+    /// Number of stack frames to capture (default: 6 in Debug, 0 in Release)
+    stack_trace_frames: usize = default_stack_trace_frames,
+    
+    /// Enable memory limit tracking
+    enable_memory_limit: bool = false,
+    
+    /// Enable safety checks (default: runtime_safety)
+    safety: bool = std.debug.runtime_safety,
+    
+    /// Thread safety (default: !single_threaded)
+    thread_safe: bool = !builtin.single_threaded,
+    
+    /// Custom mutex type
+    MutexType: ?type = null,
+    
+    /// Never unmap memory (helps debug segfaults)
+    never_unmap: bool = false,
+    
+    /// Retain metadata for better double-free detection
+    retain_metadata: bool = false,
+    
+    /// Log all allocations
+    verbose_log: bool = false,
+    
+    /// Does backing allocator return zeroed memory?
+    backing_allocator_zeroes: bool = true,
+    
+    /// Refresh stack traces on resize
+    resize_stack_traces: bool = false,
+    
+    /// Page size for small allocations
+    page_size: usize = default_page_size,
+};
+```
+
+**Example with configuration:**
+```zig
+var gpa = std.heap.DebugAllocator(.{
+    .stack_trace_frames = 10,
+    .enable_memory_limit = true,
+    .safety = true,
+}){};
+defer _ = gpa.deinit();
+
+const allocator = gpa.allocator();
+// Set memory limit
+gpa.requested_memory_limit = 1024 * 1024; // 1 MB
+```
+
+### Methods
+
+#### init
+
+```zig
+pub const init: DebugAllocator(config) = .{};
+```
+
+Default initialization value.
+
+#### allocator
+
+```zig
+pub fn allocator(self: *DebugAllocator(config)) Allocator
+```
+
+Returns the standard `Allocator` interface.
+
+#### deinit
+
+```zig
+pub fn deinit(self: *DebugAllocator(config)) std.heap.Check
+```
+
+Frees all allocator resources and checks for memory leaks.
+
+<ResponseField name="return" type="std.heap.Check">
+  - `.ok` if no leaks detected
+  - `.leak` if memory leaks were found
+</ResponseField>
+
+**Example:**
+```zig
+const check = gpa.deinit();
+if (check == .leak) {
+    std.log.err("Memory leaks detected!", .{});
+}
+```
+
+#### detectLeaks
+
+```zig
+pub fn detectLeaks(self: *DebugAllocator(config)) usize
+```
+
+Manually detect and log memory leaks.
+
+<ResponseField name="return" type="usize">
+  Number of leaks detected.
+</ResponseField>
+
+### Memory Layout
+
+DebugAllocator divides allocations into two categories:
+
+**Small allocations** (< page_size / 2):
+- Grouped into size-class buckets (powers of 2)
+- Stored in fixed-size pages
+- Fast allocation with O(1) complexity
+- Includes metadata for debugging
+
+**Large allocations** (≥ page_size / 2):
+- Allocated directly from backing allocator
+- Stored in a hash map
+- Supports efficient resize/remap operations
+
+### Performance Characteristics
+
+<Warning>
+DebugAllocator is designed for safety, not performance. Overhead includes:
+- Stack trace capture on every allocation
+- Metadata storage (> 100 bytes per small allocation)
+- Hash map lookups for large allocations
+- Memory is never reused (helps catch use-after-free)
+</Warning>
+
+Use DebugAllocator in **Debug** builds and switch to faster allocators in **Release** builds.
+
+## PageAllocator
+
+Direct syscall-based allocator that requests memory from the OS.
+
+### Usage
+
+```zig
+const allocator = std.heap.page_allocator;
+const data = try allocator.alloc(u8, 4096);
+defer allocator.free(data);
+```
+
+### Characteristics
+
+- **Thread-safe**: Can be used from multiple threads
+- **Slow**: Makes a syscall for every allocation
+- **Aligned**: All allocations are page-aligned (typically 4KB)
+- **Zero-initialized**: Memory is zeroed by the OS
+- **Direct mapping**: No internal fragmentation
+
+### Platform Support
+
+- **Linux/Unix**: Uses `mmap`/`munmap`
+- **Windows**: Uses `VirtualAlloc`/`VirtualFree`
+- **WebAssembly**: Uses `memory.grow`
+- **Plan 9**: Uses `sbrk`
+
+**Example:**
+```zig
+// Allocate exactly 2 pages
+const page_size = std.heap.pageSize();
+const pages = try std.heap.page_allocator.alloc(u8, page_size * 2);
+defer std.heap.page_allocator.free(pages);
+```
+
+## C Allocator
+
+Wraps C's `malloc`, `free`, and `realloc`.
+
+### c_allocator
+
+```zig
+const allocator = std.heap.c_allocator;
+```
+
+Full `Allocator` interface with alignment support.
+
+**Example:**
+```zig
+const allocator = std.heap.c_allocator;
+const data = try allocator.alignedAlloc(u8, .@"16", 100);
+defer allocator.free(data);
+```
+
+### raw_c_allocator
+
+```zig
+const allocator = std.heap.raw_c_allocator;
+```
+
+Direct `malloc`/`free` wrapper. Alignment limited to `@alignOf(std.c.max_align_t)`.
+
+**Use case:** Backing allocator for `ArenaAllocator`.
+
+```zig
+var arena = std.heap.ArenaAllocator.init(std.heap.raw_c_allocator);
+defer arena.deinit();
+```
+
+### Characteristics
+
+- **Fast**: Optimized C implementation
+- **Thread-safe**: Platform-dependent
+- **Platform-specific**: Behavior varies by libc
+- **Requires libc**: Only available when `builtin.link_libc == true`
+
+## FixedBufferAllocator
+
+Allocates from a fixed-size buffer. Fast but limited.
+
+### Usage
+
+```zig
+var buffer: [1024]u8 = undefined;
+var fba = std.heap.FixedBufferAllocator.init(&buffer);
+const allocator = fba.allocator();
+
+const data = try allocator.alloc(u8, 100);
+// No free needed - memory is in buffer
+```
+
+### Methods
+
+#### init
+
+```zig
+pub fn init(buffer: []u8) FixedBufferAllocator
+```
+
+Creates allocator from buffer.
+
+#### reset
+
+```zig
+pub fn reset(self: *FixedBufferAllocator) void
+```
+
+Resets allocator to reuse buffer.
+
+```zig
+fba.reset();
+// Can now allocate again
+const new_data = try allocator.alloc(u8, 100);
+```
+
+### Characteristics
+
+- **Fast**: Bump allocator (O(1) allocation)
+- **No free**: Individual frees do nothing
+- **No growth**: Returns `OutOfMemory` when buffer full
+- **Not thread-safe**
+
+## WasmAllocator
+
+Optimized for WebAssembly targets.
+
+```zig
+const allocator = std.heap.wasm_allocator;
+```
+
+### Characteristics
+
+- **WebAssembly-specific**: Uses `memory.grow` instruction
+- **Small and fast**: Optimized for code size
+- **Page-aligned**: 64KB page size
+- **Future default**: Will be used by DebugAllocator in ReleaseSmall mode for wasm
+
+## ThreadSafeAllocator
+
+Wraps any allocator to make it thread-safe.
+
+```zig
+var base = std.heap.FixedBufferAllocator.init(&buffer);
+var tsa = std.heap.ThreadSafeAllocator{ .child_allocator = base.allocator() };
+const allocator = tsa.allocator();
+```
+
+### When to Use
+
+- Wrapping non-thread-safe allocators for concurrent access
+- Adding mutex protection to custom allocators
+
+<Note>
+Many allocators (PageAllocator, c_allocator, DebugAllocator) are already thread-safe.
+</Note>
+
+## StackFallbackAllocator
+
+Tries stack buffer first, falls back to heap allocator.
+
+```zig
+var stack_fallback = std.heap.stackFallback(4096, std.heap.page_allocator);
+const allocator = stack_fallback.get();
+
+const small = try allocator.alloc(u8, 100);  // Uses stack
+const large = try allocator.alloc(u8, 5000); // Falls back to page_allocator
+
+defer allocator.free(small);
+defer allocator.free(large);
+```
+
+### Characteristics
+
+- **Hybrid**: Fast for small allocations, flexible for large ones
+- **Automatic**: Transparently switches between stack and heap
+- **One-time use**: Call `.get()` only once
+
+## Choosing an Allocator
+
+<AccordionGroup>
+  <Accordion title="Development/Testing">
+    **DebugAllocator** - Catches bugs with detailed diagnostics
+    ```zig
+    var gpa = std.heap.DebugAllocator(.{}){};
+    defer _ = gpa.deinit();
+    ```
+  </Accordion>
+
+  <Accordion title="Short-lived programs">
+    **page_allocator** - Simple, no cleanup needed
+    ```zig
+    const allocator = std.heap.page_allocator;
+    ```
+  </Accordion>
+
+  <Accordion title="High performance">
+    **ArenaAllocator** (see next section) or **c_allocator**
+    ```zig
+    const allocator = std.heap.c_allocator;
+    ```
+  </Accordion>
+
+  <Accordion title="Embedded/constrained">
+    **FixedBufferAllocator** - No heap, predictable
+    ```zig
+    var buffer: [8192]u8 = undefined;
+    var fba = std.heap.FixedBufferAllocator.init(&buffer);
+    ```
+  </Accordion>
+
+  <Accordion title="WebAssembly">
+    **wasm_allocator** - Optimized for size and WASM semantics
+    ```zig
+    const allocator = std.heap.wasm_allocator;
+    ```
+  </Accordion>
+</AccordionGroup>
+
+## See Also
+
+- [Allocator Interface](/api/allocator) - Core allocation API
+- [ArenaAllocator](/api/arena) - Bulk allocation pattern

@@ -1,0 +1,356 @@
+---
+title: 'Allocator Interface'
+description: 'The standard memory allocation interface in Zig'
+---
+
+## Overview
+
+The `Allocator` interface is Zig's standard abstraction for memory allocation. All allocators in Zig implement this common interface, providing a uniform API for memory management across different allocation strategies.
+
+## Structure
+
+```zig
+const Allocator = struct {
+    ptr: *anyopaque,
+    vtable: *const VTable,
+};
+```
+
+<ParamField path="ptr" type="*anyopaque">
+  Type-erased pointer to the allocator implementation. May be set to `undefined` when the allocator has no associated state.
+</ParamField>
+
+<ParamField path="vtable" type="*const VTable">
+  Pointer to the virtual function table containing the allocator's implementation methods.
+</ParamField>
+
+## VTable Methods
+
+The `VTable` struct defines the core allocation operations:
+
+### alloc
+
+```zig
+alloc: *const fn (*anyopaque, len: usize, alignment: Alignment, ret_addr: usize) ?[*]u8
+```
+
+Allocates memory with specified length and alignment.
+
+<ParamField path="len" type="usize" required>
+  Number of bytes to allocate. Must be greater than zero.
+</ParamField>
+
+<ParamField path="alignment" type="Alignment" required>
+  Required memory alignment.
+</ParamField>
+
+<ParamField path="ret_addr" type="usize">
+  Return address for debugging. `0` means no return address provided.
+</ParamField>
+
+<ResponseField name="return" type="?[*]u8">
+  Pointer to allocated memory, or `null` if allocation failed.
+</ResponseField>
+
+### resize
+
+```zig
+resize: *const fn (*anyopaque, memory: []u8, alignment: Alignment, new_len: usize, ret_addr: usize) bool
+```
+
+Attempts to expand or shrink memory in place without moving it.
+
+<ParamField path="memory" type="[]u8" required>
+  Existing allocation slice. Length must equal the most recent allocation size.
+</ParamField>
+
+<ParamField path="alignment" type="Alignment" required>
+  Must match the alignment from the original allocation.
+</ParamField>
+
+<ParamField path="new_len" type="usize" required>
+  Desired new size. Must be greater than zero.
+</ParamField>
+
+<ResponseField name="return" type="bool">
+  `true` if resize succeeded in place, `false` if relocation would be required.
+</ResponseField>
+
+### remap
+
+```zig
+remap: *const fn (*anyopaque, memory: []u8, alignment: Alignment, new_len: usize, ret_addr: usize) ?[*]u8
+```
+
+Attempts to expand or shrink memory, allowing relocation if necessary.
+
+<ResponseField name="return" type="?[*]u8">
+  Pointer to the resized memory (may be same address or relocated), or `null` if the allocator cannot perform the operation efficiently.
+</ResponseField>
+
+### free
+
+```zig
+free: *const fn (*anyopaque, memory: []u8, alignment: Alignment, ret_addr: usize) void
+```
+
+Frees and invalidates a region of memory.
+
+<ParamField path="memory" type="[]u8" required>
+  Memory to free. Length must match the most recent allocation size.
+</ParamField>
+
+<ParamField path="alignment" type="Alignment" required>
+  Must match the alignment from the original allocation.
+</ParamField>
+
+## High-Level API
+
+### create
+
+```zig
+pub fn create(allocator: Allocator, comptime T: type) Error!*T
+```
+
+Allocates memory for a single object of type `T`.
+
+<ParamField path="T" type="type" required>
+  The type to allocate.
+</ParamField>
+
+<ResponseField name="return" type="*T">
+  Pointer to uninitialized memory for the object.
+</ResponseField>
+
+**Example:**
+```zig
+const point = try allocator.create(Point);
+point.* = Point{ .x = 10, .y = 20 };
+defer allocator.destroy(point);
+```
+
+### destroy
+
+```zig
+pub fn destroy(allocator: Allocator, ptr: anytype) void
+```
+
+Frees memory allocated by `create`.
+
+### alloc
+
+```zig
+pub fn alloc(allocator: Allocator, comptime T: type, n: usize) Error![]T
+```
+
+Allocates an array of `n` items of type `T`.
+
+<ParamField path="n" type="usize" required>
+  Number of elements to allocate.
+</ParamField>
+
+<ResponseField name="return" type="[]T">
+  Slice of uninitialized memory.
+</ResponseField>
+
+**Example:**
+```zig
+const buffer = try allocator.alloc(u8, 1024);
+defer allocator.free(buffer);
+```
+
+### allocSentinel
+
+```zig
+pub fn allocSentinel(allocator: Allocator, comptime Elem: type, n: usize, comptime sentinel: Elem) Error![:sentinel]Elem
+```
+
+Allocates `n + 1` items with a sentinel value at the end.
+
+**Example:**
+```zig
+const str = try allocator.allocSentinel(u8, 5, 0);
+defer allocator.free(str);
+// str is [:0]u8 (null-terminated)
+```
+
+### alignedAlloc
+
+```zig
+pub fn alignedAlloc(allocator: Allocator, comptime T: type, comptime alignment: ?Alignment, n: usize) Error![]align(...) T
+```
+
+Allocates memory with custom alignment.
+
+<ParamField path="alignment" type="?Alignment">
+  Desired alignment, or `null` for natural alignment.
+</ParamField>
+
+### realloc
+
+```zig
+pub fn realloc(allocator: Allocator, old_mem: anytype, new_n: usize) Error![]T
+```
+
+Resizes an existing allocation, relocating if necessary.
+
+<ParamField path="old_mem" type="slice">
+  Existing allocation. May be empty (length 0).
+</ParamField>
+
+<ParamField path="new_n" type="usize">
+  New element count. May be zero to free the allocation.
+</ParamField>
+
+**Example:**
+```zig
+var buffer = try allocator.alloc(u8, 10);
+// Need more space
+buffer = try allocator.realloc(buffer, 100);
+defer allocator.free(buffer);
+```
+
+### free
+
+```zig
+pub fn free(allocator: Allocator, memory: anytype) void
+```
+
+Frees memory allocated by `alloc`, `alignedAlloc`, or `realloc`.
+
+<Note>
+Freeing zero-length slices is a no-op.
+</Note>
+
+### dupe
+
+```zig
+pub fn dupe(allocator: Allocator, comptime T: type, m: []const T) Error![]T
+```
+
+Creates a copy of a slice.
+
+**Example:**
+```zig
+const original = "Hello";
+const copy = try allocator.dupe(u8, original);
+defer allocator.free(copy);
+```
+
+### dupeZ
+
+```zig
+pub fn dupeZ(allocator: Allocator, comptime T: type, m: []const T) Error![:0]T
+```
+
+Creates a copy with a null terminator.
+
+## Error Type
+
+```zig
+pub const Error = error{OutOfMemory};
+```
+
+All allocator functions that can fail return `Error!T`, where the only possible error is `OutOfMemory`.
+
+## Alignment
+
+```zig
+pub const Alignment = enum(Log2Int(usize)) {
+    @"1" = 0,
+    @"2" = 1,
+    @"4" = 2,
+    @"8" = 3,
+    @"16" = 4,
+    @"32" = 5,
+    @"64" = 6,
+    _,
+};
+```
+
+Alignments are stored as log2 values to save space.
+
+### Alignment Methods
+
+**`toByteUnits()`** - Converts to byte alignment
+```zig
+const alignment: Alignment = .@"16";
+const bytes = alignment.toByteUnits(); // 16
+```
+
+**`fromByteUnits(n: usize)`** - Creates from byte alignment
+```zig
+const alignment = Alignment.fromByteUnits(32);
+```
+
+**`of(comptime T: type)`** - Gets natural alignment of type
+```zig
+const alignment = Alignment.of(i64); // .@"8"
+```
+
+**`check(address: usize)`** - Verifies address alignment
+```zig
+if (alignment.check(@intFromPtr(ptr))) {
+    // ptr is properly aligned
+}
+```
+
+## Common Allocators
+
+### page_allocator
+
+Direct syscall-based allocator. Thread-safe but slow.
+
+```zig
+const std = @import("std");
+const allocator = std.heap.page_allocator;
+```
+
+### c_allocator
+
+Wraps C's `malloc`/`free`. Only available when linking libc.
+
+```zig
+const allocator = std.heap.c_allocator;
+```
+
+### FixedBufferAllocator
+
+Allocates from a fixed buffer. Fast but limited.
+
+```zig
+var buffer: [1024]u8 = undefined;
+var fba = std.heap.FixedBufferAllocator.init(&buffer);
+const allocator = fba.allocator();
+```
+
+## Best Practices
+
+<AccordionGroup>
+  <Accordion title="Always free allocations">
+    Use `defer` to ensure memory is freed:
+    ```zig
+    const data = try allocator.alloc(u8, 100);
+    defer allocator.free(data);
+    ```
+  </Accordion>
+
+  <Accordion title="Match allocation and deallocation">
+    - Use `destroy()` for `create()`
+    - Use `free()` for `alloc()`, `realloc()`, `dupe()`
+    - Pass the same length and alignment used during allocation
+  </Accordion>
+
+  <Accordion title="Check for zero-sized allocations">
+    Zero-length allocations are valid and return empty slices.
+  </Accordion>
+
+  <Accordion title="Prefer arena allocators for bulk operations">
+    When making many allocations that have the same lifetime, use `ArenaAllocator` to free them all at once.
+  </Accordion>
+</AccordionGroup>
+
+## See Also
+
+- [ArenaAllocator](/api/arena) - Bulk allocation and deallocation
+- [Heap Allocators](/api/heap) - General-purpose allocators

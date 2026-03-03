@@ -1,0 +1,590 @@
+---
+title: 'std.fs - File System API'
+description: 'File system operations for Zig including files, directories, and paths'
+---
+
+# File System API
+
+The `std.fs` module provides file system operations for Zig. It includes functionality for working with files, directories, and paths across different operating systems.
+
+## Core Types
+
+### Dir
+
+```zig
+const Dir = @import("fs/Dir.zig");
+```
+
+Represents a directory handle for file system operations.
+
+<ParamField path="fd" type="posix.fd_t">
+  The underlying file descriptor for the directory
+</ParamField>
+
+### File
+
+```zig
+const File = @import("fs/File.zig");
+```
+
+Represents an open file handle.
+
+### AtomicFile
+
+```zig
+const AtomicFile = @import("fs/AtomicFile.zig");
+```
+
+Provides atomic file operations to ensure data consistency.
+
+## Constants
+
+### max_path_bytes
+
+```zig
+pub const max_path_bytes: usize
+```
+
+The maximum length of a file path that the operating system will accept. The byte count includes room for a null sentinel byte.
+
+<ResponseField name="max_path_bytes" type="usize">
+  - **Windows**: `windows.PATH_MAX_WIDE * 3 + 1` (WTF-8 encoded)
+  - **POSIX**: `posix.PATH_MAX`
+  - Platform-specific maximum path length
+</ResponseField>
+
+**Note**: Paths may be longer than this length, but cannot be successfully passed to file system operations.
+
+### max_name_bytes
+
+```zig
+pub const max_name_bytes: usize
+```
+
+The maximum size of a file name component that the platform's common file systems support.
+
+<ResponseField name="max_name_bytes" type="usize">
+  - **Linux/BSD**: `posix.NAME_MAX`
+  - **Windows**: `windows.NAME_MAX * 3` (WTF-8 encoded)
+  - **Haiku**: `posix.NAME_MAX - 1`
+</ResponseField>
+
+### has_executable_bit
+
+```zig
+pub const has_executable_bit: bool
+```
+
+<ResponseField name="has_executable_bit" type="bool">
+  `true` on POSIX systems, `false` on Windows and WASI
+</ResponseField>
+
+## Directory Operations
+
+### cwd
+
+```zig
+pub fn cwd() Dir
+```
+
+Returns a handle to the current working directory.
+
+<ResponseField name="return" type="Dir">
+  Directory handle for the current working directory
+</ResponseField>
+
+**Example:**
+```zig
+const std = @import("std");
+const current_dir = std.fs.cwd();
+```
+
+**Note**: Deprecated in favor of `Io.Dir.cwd`.
+
+### makeDirAbsolute
+
+```zig
+pub fn makeDirAbsolute(absolute_path: []const u8) !void
+```
+
+Creates a new directory based on an absolute path.
+
+<ParamField path="absolute_path" type="[]const u8" required>
+  Absolute path where the directory should be created
+  - **Windows**: WTF-8 encoded
+  - **WASI**: Valid UTF-8
+  - **Other**: Opaque byte sequence
+</ParamField>
+
+**Example:**
+```zig
+try std.fs.makeDirAbsolute("/tmp/mydir");
+```
+
+### openDirAbsolute
+
+```zig
+pub fn openDirAbsolute(absolute_path: []const u8, flags: Dir.OpenOptions) File.OpenError!Dir
+```
+
+Opens a directory at the given absolute path. The directory is a system resource that remains open until `close` is called.
+
+<ParamField path="absolute_path" type="[]const u8" required>
+  Absolute path to the directory
+</ParamField>
+
+<ParamField path="flags" type="Dir.OpenOptions" required>
+  Options for opening the directory
+</ParamField>
+
+<ResponseField name="return" type="Dir">
+  Opened directory handle
+</ResponseField>
+
+**Example:**
+```zig
+const dir = try std.fs.openDirAbsolute("/tmp", .{});
+defer dir.close();
+```
+
+### deleteDirAbsolute
+
+```zig
+pub fn deleteDirAbsolute(dir_path: []const u8) !void
+```
+
+Deletes a directory at the given absolute path.
+
+<ParamField path="dir_path" type="[]const u8" required>
+  Absolute path to the directory to delete
+</ParamField>
+
+**Example:**
+```zig
+try std.fs.deleteDirAbsolute("/tmp/mydir");
+```
+
+### deleteTreeAbsolute
+
+```zig
+pub fn deleteTreeAbsolute(absolute_path: []const u8) !void
+```
+
+Removes a symlink, file, or directory recursively.
+
+<ParamField path="absolute_path" type="[]const u8" required>
+  Absolute path to the file system entry to delete
+</ParamField>
+
+**Errors:**
+- `error.CannotDeleteRootDirectory` - Attempt to remove the root file system path
+
+**Example:**
+```zig
+try std.fs.deleteTreeAbsolute("/tmp/project");
+```
+
+## File Operations
+
+### openFileAbsolute
+
+```zig
+pub fn openFileAbsolute(absolute_path: []const u8, flags: File.OpenFlags) File.OpenError!File
+```
+
+Opens a file for reading or writing without attempting to create a new file.
+
+<ParamField path="absolute_path" type="[]const u8" required>
+  Absolute path to the file
+</ParamField>
+
+<ParamField path="flags" type="File.OpenFlags" required>
+  Flags controlling how the file is opened
+</ParamField>
+
+<ResponseField name="return" type="File">
+  Opened file handle - call `File.close()` to release the resource
+</ResponseField>
+
+**Example:**
+```zig
+const file = try std.fs.openFileAbsolute("/tmp/data.txt", .{ .mode = .read_only });
+defer file.close();
+```
+
+### createFileAbsolute
+
+```zig
+pub fn createFileAbsolute(absolute_path: []const u8, flags: File.CreateFlags) File.OpenError!File
+```
+
+Creates, opens, or overwrites a file with write access.
+
+<ParamField path="absolute_path" type="[]const u8" required>
+  Absolute path where the file should be created
+</ParamField>
+
+<ParamField path="flags" type="File.CreateFlags" required>
+  Flags controlling file creation
+</ParamField>
+
+<ResponseField name="return" type="File">
+  Created file handle - call `File.close()` to release the resource
+</ResponseField>
+
+**Example:**
+```zig
+const file = try std.fs.createFileAbsolute("/tmp/output.txt", .{});
+defer file.close();
+try file.writeAll("Hello, World!");
+```
+
+### deleteFileAbsolute
+
+```zig
+pub fn deleteFileAbsolute(absolute_path: []const u8) Dir.DeleteFileError!void
+```
+
+Deletes a file at the given absolute path.
+
+<ParamField path="absolute_path" type="[]const u8" required>
+  Absolute path to the file to delete
+</ParamField>
+
+**Example:**
+```zig
+try std.fs.deleteFileAbsolute("/tmp/tempfile.txt");
+```
+
+### copyFileAbsolute
+
+```zig
+pub fn copyFileAbsolute(
+    source_path: []const u8,
+    dest_path: []const u8,
+    args: Dir.CopyFileOptions,
+) !void
+```
+
+Copies a file from source to destination.
+
+<ParamField path="source_path" type="[]const u8" required>
+  Absolute path to the source file
+</ParamField>
+
+<ParamField path="dest_path" type="[]const u8" required>
+  Absolute path to the destination
+</ParamField>
+
+<ParamField path="args" type="Dir.CopyFileOptions" required>
+  Options for the copy operation
+</ParamField>
+
+**Example:**
+```zig
+try std.fs.copyFileAbsolute("/tmp/source.txt", "/tmp/dest.txt", .{});
+```
+
+## Path Operations
+
+### accessAbsolute
+
+```zig
+pub fn accessAbsolute(absolute_path: []const u8, flags: Io.Dir.AccessOptions) Dir.AccessError!void
+```
+
+Tests access to a path. Be careful of Time-Of-Check-Time-Of-Use race conditions.
+
+<ParamField path="absolute_path" type="[]const u8" required>
+  Absolute path to test
+</ParamField>
+
+<ParamField path="flags" type="Io.Dir.AccessOptions" required>
+  Access mode to test
+</ParamField>
+
+**Warning**: Instead of testing if a file exists and then opening it, just open it and handle the error for file not found.
+
+### renameAbsolute
+
+```zig
+pub fn renameAbsolute(old_path: []const u8, new_path: []const u8) !void
+```
+
+Renames a file or directory.
+
+<ParamField path="old_path" type="[]const u8" required>
+  Current absolute path
+</ParamField>
+
+<ParamField path="new_path" type="[]const u8" required>
+  New absolute path
+</ParamField>
+
+**Example:**
+```zig
+try std.fs.renameAbsolute("/tmp/old.txt", "/tmp/new.txt");
+```
+
+### realpath
+
+```zig
+pub const realpath = posix.realpath;
+pub const realpathZ = posix.realpathZ;
+pub const realpathW = posix.realpathW;
+```
+
+Resolves a path to its canonical absolute form.
+
+### realpathAlloc
+
+```zig
+pub fn realpathAlloc(allocator: Allocator, pathname: []const u8) ![]u8
+```
+
+Resolves a path to its canonical form, allocating memory for the result.
+
+<ParamField path="allocator" type="Allocator" required>
+  Allocator for the result
+</ParamField>
+
+<ParamField path="pathname" type="[]const u8" required>
+  Path to resolve
+</ParamField>
+
+<ResponseField name="return" type="[]u8">
+  Caller owns the returned memory
+  - **Windows**: WTF-8 encoded
+  - **Other**: Opaque byte sequence
+</ResponseField>
+
+**Example:**
+```zig
+const allocator = std.heap.page_allocator;
+const real = try std.fs.realpathAlloc(allocator, "../relative/path");
+defer allocator.free(real);
+```
+
+## Symbolic Links
+
+### symLinkAbsolute
+
+```zig
+pub fn symLinkAbsolute(
+    target_path: []const u8,
+    sym_link_path: []const u8,
+    flags: Dir.SymLinkFlags,
+) !void
+```
+
+Creates a symbolic link. A symbolic link may point to an existing file or to a nonexistent one (dangling link).
+
+<ParamField path="target_path" type="[]const u8" required>
+  Absolute path that the symbolic link will point to
+</ParamField>
+
+<ParamField path="sym_link_path" type="[]const u8" required>
+  Absolute path where the symbolic link will be created
+</ParamField>
+
+<ParamField path="flags" type="Dir.SymLinkFlags" required>
+  Flags for the symbolic link (e.g., `is_directory` on Windows)
+</ParamField>
+
+**Example:**
+```zig
+try std.fs.symLinkAbsolute("/actual/file.txt", "/link/to/file.txt", .{});
+```
+
+### readLinkAbsolute
+
+```zig
+pub fn readLinkAbsolute(pathname: []const u8, buffer: *[max_path_bytes]u8) ![]u8
+```
+
+Reads the target of a symbolic link.
+
+<ParamField path="pathname" type="[]const u8" required>
+  Absolute path to the symbolic link
+</ParamField>
+
+<ParamField path="buffer" type="*[max_path_bytes]u8" required>
+  Buffer to store the link target
+</ParamField>
+
+<ResponseField name="return" type="[]u8">
+  Slice of the buffer containing the link target
+</ResponseField>
+
+**Example:**
+```zig
+var buf: [std.fs.max_path_bytes]u8 = undefined;
+const target = try std.fs.readLinkAbsolute("/tmp/link", &buf);
+```
+
+## Executable Path
+
+### selfExePath
+
+```zig
+pub fn selfExePath(out_buffer: []u8) SelfExePathError![]u8
+```
+
+Gets the path to the current executable. Follows symlinks.
+
+<ParamField path="out_buffer" type="[]u8" required>
+  Buffer to store the path
+</ParamField>
+
+<ResponseField name="return" type="[]u8">
+  Slice of the buffer containing the executable path
+  - **Windows**: WTF-8 encoded
+  - **Other**: Opaque byte sequence
+</ResponseField>
+
+**Platform Notes:**
+- **Linux**: Depends on procfs being mounted. If binary was deleted, path looks like `/a/b/c/exe (deleted)`
+- **macOS**: Uses `_NSGetExecutablePath` then `realpath`
+
+**Example:**
+```zig
+var buf: [std.fs.max_path_bytes]u8 = undefined;
+const exe_path = try std.fs.selfExePath(&buf);
+```
+
+### selfExePathAlloc
+
+```zig
+pub fn selfExePathAlloc(allocator: Allocator) ![]u8
+```
+
+Like `selfExePath` but allocates the result on the heap.
+
+<ResponseField name="return" type="[]u8">
+  Caller owns returned memory
+</ResponseField>
+
+### selfExeDirPath
+
+```zig
+pub fn selfExeDirPath(out_buffer: []u8) SelfExePathError![]const u8
+```
+
+Gets the directory path that contains the current executable.
+
+**Example:**
+```zig
+var buf: [std.fs.max_path_bytes]u8 = undefined;
+const exe_dir = try std.fs.selfExeDirPath(&buf);
+```
+
+### openSelfExe
+
+```zig
+pub fn openSelfExe(flags: File.OpenFlags) OpenSelfExeError!File
+```
+
+Opens the current executable for reading.
+
+<ResponseField name="return" type="File">
+  Open file handle to the current executable
+</ResponseField>
+
+**Note**: Deprecated in favor of `Io.File.openSelfExe`.
+
+## Application Data
+
+### getAppDataDir
+
+```zig
+pub const getAppDataDir = @import("fs/get_app_data_dir.zig").getAppDataDir;
+```
+
+Gets the platform-specific application data directory.
+
+## Base64 Encoding
+
+### base64_encoder
+
+```zig
+pub const base64_encoder: base64.Base64Encoder
+```
+
+Base64 encoder using `-_` instead of `+/` for filesystem-safe encoding.
+
+### base64_decoder
+
+```zig
+pub const base64_decoder: base64.Base64Decoder
+```
+
+Base64 decoder for filesystem-safe encoding.
+
+**Example:**
+```zig
+const encoded = try std.fs.base64_encoder.encode(allocator, "data");
+const decoded = try std.fs.base64_decoder.decode(allocator, encoded);
+```
+
+## Path Module
+
+```zig
+pub const path = @import("fs/path.zig");
+```
+
+Provides utilities for manipulating file paths:
+- `path.isAbsolute()` - Check if path is absolute
+- `path.basename()` - Get the last component of a path
+- `path.dirname()` - Get the directory part of a path
+- `path.join()` - Join path components
+- And more...
+
+## Error Sets
+
+### SelfExePathError
+
+```zig
+pub const SelfExePathError = error{
+    FileNotFound,
+    AccessDenied,
+    NameTooLong,
+    NotSupported,
+    NotDir,
+    SymLinkLoop,
+    InputOutput,
+    FileTooBig,
+    IsDir,
+    ProcessFdQuotaExceeded,
+    SystemFdQuotaExceeded,
+    NoDevice,
+    SystemResources,
+    NoSpaceLeft,
+    FileSystem,
+    BadPathName,
+    DeviceBusy,
+    SharingViolation,
+    PipeBusy,
+    NotLink,
+    PathAlreadyExists,
+    NetworkNotFound,
+    ProcessNotFound,
+    AntivirusInterference,
+    UnrecognizedVolume,
+    Canceled,
+} || posix.SysCtlError;
+```
+
+## Platform-Specific Notes
+
+### Windows
+- File paths are encoded as [WTF-8](https://wtf-8.codeberg.page/)
+- Antivirus software can cause `AntivirusInterference` errors
+- Maximum path length is `PATH_MAX_WIDE * 3 + 1`
+
+### WASI
+- File paths must be valid UTF-8
+- Default CWD is file descriptor 3
+
+### POSIX
+- File paths are opaque byte sequences
+- Maximum path length is `PATH_MAX`

@@ -1,0 +1,120 @@
+---
+title: Introduction to Zig
+description: A general-purpose programming language and toolchain for maintaining robust, optimal, and reusable software
+---
+
+# Introduction to Zig
+
+Zig is a general-purpose programming language and toolchain for maintaining **robust**, **optimal**, and **reusable** software.
+
+<CardGroup cols={3}>
+  <Card title="Robust" icon="shield-check">
+    Behavior is correct even for edge cases such as out of memory.
+  </Card>
+  <Card title="Optimal" icon="gauge-high">
+    Write programs the best way they can behave and perform.
+  </Card>
+  <Card title="Reusable" icon="recycle">
+    The same code works in many environments which have different constraints.
+  </Card>
+</CardGroup>
+
+## Why Zig?
+
+Zig is designed to generate optimal code for a large set of targets while maintaining simplicity and clarity. The language prioritizes:
+
+- Correctness over convenience
+- Compile-time feedback over runtime surprises
+- Explicit behavior over implicit magic
+- Direct control over abstractions
+
+## Key Features
+
+### Compile-Time Execution
+
+Zig provides powerful compile-time code execution capabilities, allowing you to run arbitrary code at compile time. This enables sophisticated metaprogramming without requiring a separate macro system or templating language.
+
+### Manual Memory Management
+
+Zig gives you complete control over memory allocation and deallocation. There is no hidden memory management - you explicitly choose where and when memory is allocated, making performance characteristics predictable and optimal.
+
+<Note>
+Memory is a resource. Resource allocation may fail; resource deallocation must succeed.
+</Note>
+
+### Cross-Compilation
+
+Zig is a general-purpose programming language which means it is designed to generate optimal code for a large set of targets. Cross-compilation is a first-class use case - you can easily compile for any supported target without complex toolchain setup.
+
+```bash
+zig targets  # See all supported compilation targets
+```
+
+### Integrated Build System
+
+Zig includes a built-in build system written in Zig itself. The `build.zig` file uses the Zig language to define your build process, providing type safety and compile-time verification for your build configuration.
+
+From the Zig compiler's own build.zig:build.zig:13:
+```zig
+const zig_version: std.SemanticVersion = .{ .major = 0, .minor = 16, .patch = 0 };
+```
+
+### C Interoperability
+
+Although Zig is independent of C, and unlike most other languages, does not depend on libc, Zig has excellent C interoperability. One of the primary use cases for Zig is exporting a library with the C ABI for other programming languages to use.
+
+### Standard Library
+
+Zig includes a comprehensive standard library that provides essential data structures, algorithms, and system interfaces. The standard library is designed to work across all supported platforms.
+
+### Fast Compilation
+
+Zig is designed for fast compilation times, enabling rapid iteration during development. The compiler prioritizes quick feedback to developers.
+
+### No Hidden Control Flow
+
+Zig has no hidden control flow - no operator overloading, no exceptions, no async/await hiding complexity. If it looks like a function call, it is a function call. This makes code behavior explicit and easier to understand.
+
+<Info>
+From the Zen of Zig: "Only one obvious way to do things."
+</Info>
+
+## The Zen of Zig
+
+The Zig philosophy, accessible via `zig zen`, guides the language design:
+
+- Communicate intent precisely.
+- Edge cases matter.
+- Favor reading code over writing code.
+- Only one obvious way to do things.
+- Runtime crashes are better than bugs.
+- Compile errors are better than runtime crashes.
+- Incremental improvements.
+- Avoid local maximums.
+- Reduce the amount one must remember.
+- Focus on code rather than style.
+- Resource allocation may fail; resource deallocation must succeed.
+- Memory is a resource.
+- Together we serve the users.
+
+## Get Started
+
+<CardGroup cols={3}>
+  <Card title="Installation" icon="download" href="/installation">
+    Install Zig on your system
+  </Card>
+  <Card title="Quick Start" icon="rocket" href="/quickstart">
+    Build your first Zig program
+  </Card>
+  <Card title="Language Guide" icon="book" href="/language-guide">
+    Learn the Zig language
+  </Card>
+</CardGroup>
+
+## Version Information
+
+The current version of Zig is 0.16.0. As indicated in the source:build.zig:13, Zig follows semantic versioning.
+
+<Warning>
+Zig is pre-1.0, which means there may be breaking changes between releases. The language and standard library are still evolving.
+</Warning>

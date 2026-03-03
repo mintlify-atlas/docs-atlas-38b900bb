@@ -1,0 +1,390 @@
+---
+title: 'JSON API (std.json)'
+description: 'JSON parsing and serialization conforming to RFC 8259'
+---
+
+## Overview
+
+The `std.json` module provides comprehensive JSON parsing and serialization capabilities conforming to RFC 8259. It offers both low-level token-based APIs and high-level functions for parsing JSON into Zig types.
+
+## High-Level API
+
+### parseFromSlice
+
+```zig
+pub fn parseFromSlice(
+    comptime T: type, 
+    allocator: Allocator, 
+    source: []const u8, 
+    options: ParseOptions
+) !Parsed(T)
+```
+
+Parses a JSON document from a string slice into a Zig value.
+
+<ParamField path="T" type="type">
+  The Zig type to parse into.
+</ParamField>
+
+<ParamField path="allocator" type="Allocator">
+  Allocator for dynamic memory (strings, arrays, etc.).
+</ParamField>
+
+<ParamField path="source" type="[]const u8">
+  JSON string to parse.
+</ParamField>
+
+<ParamField path="options" type="ParseOptions">
+  Parsing configuration options.
+</ParamField>
+
+<ResponseField name="return" type="Parsed(T)">
+  A structure containing the parsed value and arena allocator. Call `.deinit()` to free.
+</ResponseField>
+
+**Example:**
+
+```zig
+const std = @import("std");
+
+const User = struct {
+    name: []const u8,
+    age: u32,
+    active: bool = true,
+};
+
+var parsed = try std.json.parseFromSlice(
+    User,
+    allocator,
+    \"{\"name\": \"Alice\", \"age\": 30}",
+    .{}
+);
+defer parsed.deinit();
+
+// Access the parsed value
+const user = parsed.value;
+std.debug.print("Name: {s}, Age: {}\n", .{user.name, user.age});
+```
+
+### parseFromSliceLeaky
+
+```zig
+pub fn parseFromSliceLeaky(
+    comptime T: type,
+    allocator: Allocator,
+    source: []const u8,
+    options: ParseOptions
+) !T
+```
+
+Parses JSON without managing cleanup. Caller must free all allocations manually.
+
+### stringify
+
+```zig
+pub fn stringify(
+    value: anytype,
+    options: StringifyOptions,
+    writer: *std.Io.Writer
+) !void
+```
+
+Serializes a Zig value as JSON.
+
+**Example:**
+
+```zig
+const User = struct { name: []const u8, age: u32 };
+const user = User{ .name = "Bob", .age = 25 };
+
+var list = std.ArrayList(u8).init(allocator);
+defer list.deinit();
+
+var writer = std.Io.Writer.Allocating.init(allocator);
+defer writer.deinit();
+
+try std.json.stringify(user, .{}, &writer.writer);
+const json_string = writer.written();
+// json_string is "{\"name\":\"Bob\",\"age\":25}"
+```
+
+## Dynamic JSON Values
+
+### Value
+
+```zig
+pub const Value = union(enum) {
+    null,
+    bool: bool,
+    integer: i64,
+    float: f64,
+    number_string: []const u8,
+    string: []const u8,
+    array: Array,
+    object: ObjectMap,
+};
+```
+
+Represents a dynamically-typed JSON value for runtime inspection.
+
+**Example:**
+
+```zig
+var parsed = try std.json.parseFromSlice(
+    std.json.Value,
+    allocator,
+    \"{\"key\": [1, 2, 3], \"nested\": {\"flag\": true}}",
+    .{}
+);
+defer parsed.deinit();
+
+const obj = parsed.value.object;
+const array = obj.get("key").?.array;
+const first = array.items[0].integer; // 1
+
+const nested = obj.get("nested").?.object;
+const flag = nested.get("flag").?.bool; // true
+```
+
+### ObjectMap
+
+```zig
+pub const ObjectMap = std.StringArrayHashMapUnmanaged(Value);
+```
+
+A map type for JSON objects, preserving insertion order.
+
+### Array
+
+```zig
+pub const Array = std.ArrayListUnmanaged(Value);
+```
+
+A dynamic array for JSON arrays.
+
+## Low-Level Scanner API
+
+### Scanner
+
+```zig
+pub const Scanner = struct {
+    pub fn initCompleteInput(allocator: Allocator, source: []const u8) Scanner;
+    pub fn next(self: *Scanner) !Token;
+    pub fn deinit(self: *Scanner) void;
+};
+```
+
+Low-level token scanner for streaming JSON parsing.
+
+**Example:**
+
+```zig
+var scanner = std.json.Scanner.initCompleteInput(
+    allocator,
+    \"{\"foo\": 123}\n"
+);
+defer scanner.deinit();
+
+const tok1 = try scanner.next(); // .object_begin
+const tok2 = try scanner.next(); // .string with value "foo"
+const tok3 = try scanner.next(); // .number with value "123"
+const tok4 = try scanner.next(); // .object_end
+const tok5 = try scanner.next(); // .end_of_document
+```
+
+### Token
+
+```zig
+pub const Token = union(enum) {
+    object_begin,
+    object_end,
+    array_begin,
+    array_end,
+    string: []const u8,
+    number: []const u8,
+    true,
+    false,
+    null,
+    end_of_document,
+};
+```
+
+Represents a single JSON token.
+
+## Stringify API
+
+### Stringify
+
+```zig
+pub const Stringify = struct {
+    writer: *std.Io.Writer,
+    options: Options,
+    
+    pub const Options = struct {
+        whitespace: Whitespace = .minified,
+        
+        pub const Whitespace = union(enum) {
+            minified,
+            indent_1,
+            indent_2,
+            indent_3,
+            indent_4,
+            indent_tab,
+        };
+    };
+};
+```
+
+Low-level JSON writer for manual control.
+
+**Methods:**
+
+```zig
+pub fn beginObject(self: *Stringify) !void;
+pub fn endObject(self: *Stringify) !void;
+pub fn beginArray(self: *Stringify) !void;
+pub fn endArray(self: *Stringify) !void;
+pub fn objectField(self: *Stringify, name: []const u8) !void;
+pub fn write(self: *Stringify, value: anytype) !void;
+```
+
+**Example:**
+
+```zig
+var out = std.Io.Writer.Allocating.init(allocator);
+defer out.deinit();
+
+var writer = std.json.Stringify{
+    .writer = &out.writer,
+    .options = .{ .whitespace = .indent_2 },
+};
+
+try writer.beginObject();
+try writer.objectField("name");
+try writer.write("Alice");
+try writer.objectField("items");
+try writer.beginArray();
+try writer.write(1);
+try writer.write(2);
+try writer.endArray();
+try writer.endObject();
+
+const json = out.written();
+// {
+//   "name": "Alice",
+//   "items": [
+//     1,
+//     2
+//   ]
+// }
+```
+
+## Parse Options
+
+### ParseOptions
+
+```zig
+pub const ParseOptions = struct {
+    allocate: AllocWhen = .alloc_always,
+    duplicate_field_behavior: DuplicateFieldBehavior = .use_first,
+    ignore_unknown_fields: bool = false,
+    max_value_len: ?usize = default_max_value_len,
+    
+    pub const AllocWhen = enum {
+        alloc_always,
+        alloc_if_needed,
+    };
+    
+    pub const DuplicateFieldBehavior = enum {
+        use_first,
+        @"error",
+        use_last,
+    };
+};
+```
+
+<ParamField path="allocate" type="AllocWhen">
+  Controls when to allocate for strings. `.alloc_always` copies all strings; `.alloc_if_needed` may reference source.
+</ParamField>
+
+<ParamField path="duplicate_field_behavior" type="DuplicateFieldBehavior">
+  How to handle duplicate object keys.
+</ParamField>
+
+<ParamField path="ignore_unknown_fields" type="bool">
+  If true, ignore JSON fields that don't match struct fields.
+</ParamField>
+
+<ParamField path="max_value_len" type="?usize">
+  Maximum length for string/number tokens.
+</ParamField>
+
+## Validation
+
+### validate
+
+```zig
+pub fn validate(source: []const u8) !void
+```
+
+Validates that a string contains well-formed JSON.
+
+**Example:**
+
+```zig
+try std.json.validate("{\"valid\": true}");
+// Returns successfully
+
+std.json.validate("{invalid}") catch |err| {
+    // err is std.json.Error.SyntaxError
+};
+```
+
+## Formatting Helper
+
+### fmt
+
+```zig
+pub fn fmt(value: anytype, options: Stringify.Options) Formatter(@TypeOf(value))
+```
+
+Returns a formatter that serializes a value using `std.fmt` integration.
+
+**Example:**
+
+```zig
+const value = .{ .x = 10, .y = 20 };
+std.debug.print("JSON: {f}\n", .{std.json.fmt(value, .{})});
+// Prints: JSON: {"x":10,"y":20}
+```
+
+## Error Types
+
+### Error
+
+```zig
+pub const Error = error{
+    UnexpectedEndOfInput,
+    InvalidNumber,
+    InvalidEscape,
+    InvalidUnicodeEscape,
+    InvalidTopLevel,
+    SyntaxError,
+    BufferUnderrun,
+};
+```
+
+### ParseError
+
+```zig
+pub const ParseError = error{
+    UnexpectedToken,
+    InvalidNumber,
+    Overflow,
+    InvalidEnumTag,
+    DuplicateField,
+    UnknownField,
+    MissingField,
+    LengthMismatch,
+} || Error;
+```

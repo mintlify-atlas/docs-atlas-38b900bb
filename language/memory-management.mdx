@@ -1,0 +1,374 @@
+---
+title: "Memory Management"
+description: "Master manual memory management and allocators in Zig for safe and efficient programs"
+---
+
+## Manual Memory Management
+
+Zig provides manual memory management without a garbage collector. You explicitly allocate and free memory using allocators.
+
+<Note>
+Zig's approach to memory management gives you full control while providing safety checks in Debug and ReleaseSafe modes.
+</Note>
+
+## Allocators
+
+Allocators in Zig are represented by the `std.mem.Allocator` interface:
+
+```zig
+const std = @import("std");
+const Allocator = std.mem.Allocator;
+const expect = std.testing.expect;
+
+test "using an allocator" {
+    var buffer: [100]u8 = undefined;
+    var fba = std.heap.FixedBufferAllocator.init(&buffer);
+    const allocator = fba.allocator();
+    const result = try concat(allocator, "foo", "bar");
+    try expect(std.mem.eql(u8, "foobar", result));
+}
+
+fn concat(allocator: Allocator, a: []const u8, b: []const u8) ![]u8 {
+    const result = try allocator.alloc(u8, a.len + b.len);
+    @memcpy(result[0..a.len], a);
+    @memcpy(result[a.len..], b);
+    return result;
+}
+```
+
+<Info>
+Passing allocators as parameters makes memory allocation explicit and testable.
+</Info>
+
+## Common Allocators
+
+### Page Allocator
+
+Direct system memory allocator:
+
+```zig
+const allocator = std.heap.page_allocator;
+const memory = try allocator.alloc(u8, 1024);
+defer allocator.free(memory);
+```
+
+### Arena Allocator
+
+Allocates memory that's freed all at once:
+
+```zig
+const std = @import("std");
+
+pub fn main() !void {
+    var arena = std.heap.ArenaAllocator.init(std.heap.page_allocator);
+    defer arena.deinit();
+
+    const allocator = arena.allocator();
+
+    const ptr = try allocator.create(i32);
+    std.debug.print("ptr={}\n", .{ptr});
+}
+```
+
+<Tip>
+Arena allocators are perfect for request-scoped allocations where you want to free everything at once.
+</Tip>
+
+### Fixed Buffer Allocator
+
+Allocates from a fixed-size buffer:
+
+```zig
+var buffer: [1024]u8 = undefined;
+var fba = std.heap.FixedBufferAllocator.init(&buffer);
+const allocator = fba.allocator();
+```
+
+### General Purpose Allocator
+
+Detects memory leaks and use-after-free:
+
+```zig
+var gpa = std.heap.GeneralPurposeAllocator(.{}){};
+defer _ = gpa.deinit();
+const allocator = gpa.allocator();
+```
+
+<Tabs>
+  <Tab title="Page Allocator">
+    ```zig
+    const allocator = std.heap.page_allocator;
+    // Simple, direct system allocator
+    // No tracking or safety checks
+    ```
+  </Tab>
+  
+  <Tab title="Arena Allocator">
+    ```zig
+    var arena = std.heap.ArenaAllocator.init(backing_allocator);
+    defer arena.deinit();
+    const allocator = arena.allocator();
+    // Batch free all allocations
+    ```
+  </Tab>
+  
+  <Tab title="GPA">
+    ```zig
+    var gpa = std.heap.GeneralPurposeAllocator(.{}){};
+    defer _ = gpa.deinit();
+    const allocator = gpa.allocator();
+    // Detects leaks and use-after-free
+    ```
+  </Tab>
+  
+  <Tab title="Fixed Buffer">
+    ```zig
+    var buffer: [1024]u8 = undefined;
+    var fba = std.heap.FixedBufferAllocator.init(&buffer);
+    const allocator = fba.allocator();
+    // Stack-based allocation
+    ```
+  </Tab>
+</Tabs>
+
+## Allocator Interface
+
+### Allocating Memory
+
+```zig
+// Allocate a slice
+const slice = try allocator.alloc(u8, 100);
+defer allocator.free(slice);
+
+// Allocate a single item
+const item = try allocator.create(MyStruct);
+defer allocator.destroy(item);
+
+// Reallocate (resize)
+const new_slice = try allocator.realloc(slice, 200);
+```
+
+### Freeing Memory
+
+```zig
+// Free a slice
+allocator.free(slice);
+
+// Destroy a single item
+allocator.destroy(item);
+```
+
+<Warning>
+Always pair allocations with frees. Use `defer` to ensure cleanup happens even on error paths.
+</Warning>
+
+## Memory Management Patterns
+
+### RAII with Defer
+
+```zig
+fn processData(allocator: Allocator) !void {
+    const data = try allocator.alloc(u8, 1024);
+    defer allocator.free(data);
+    
+    // Use data...
+    // Automatically freed when function returns
+}
+```
+
+### Errdefer for Cleanup
+
+```zig
+fn createResource(allocator: Allocator) !*Resource {
+    const resource = try allocator.create(Resource);
+    errdefer allocator.destroy(resource);
+    
+    try resource.init();
+    errdefer resource.deinit();
+    
+    try resource.configure();
+    
+    return resource;
+}
+```
+
+<Info>
+Use `errdefer` to clean up resources only when an error occurs.
+</Info>
+
+## ArrayList
+
+Dynamic arrays with automatic resizing:
+
+```zig
+const std = @import("std");
+
+test "ArrayList" {
+    var list = std.ArrayList(i32).init(std.testing.allocator);
+    defer list.deinit();
+    
+    try list.append(1);
+    try list.append(2);
+    try list.append(3);
+    
+    try expect(list.items.len == 3);
+    try expect(list.items[0] == 1);
+}
+```
+
+## HashMap
+
+Hash maps for key-value storage:
+
+```zig
+test "HashMap" {
+    var map = std.StringHashMap(i32).init(std.testing.allocator);
+    defer map.deinit();
+    
+    try map.put("foo", 42);
+    try map.put("bar", 100);
+    
+    try expect(map.get("foo").? == 42);
+}
+```
+
+## Stack vs Heap
+
+<CodeGroup>
+```zig Stack Allocation
+fn stackExample() void {
+    var array: [100]u8 = undefined;
+    // Automatically freed when function returns
+}
+```
+
+```zig Heap Allocation
+fn heapExample(allocator: Allocator) !void {
+    const array = try allocator.alloc(u8, 100);
+    defer allocator.free(array);
+    // Explicitly managed
+}
+```
+</CodeGroup>
+
+## Memory Alignment
+
+Control memory alignment for performance:
+
+```zig
+test "aligned allocation" {
+    const allocator = std.testing.allocator;
+    
+    const aligned_ptr = try allocator.alignedAlloc(u8, 16, 64);
+    defer allocator.free(aligned_ptr);
+    
+    try expect(@intFromPtr(aligned_ptr.ptr) % 16 == 0);
+}
+```
+
+## Memory Safety
+
+Zig provides several safety features:
+
+### Undefined Behavior Detection
+
+- Use-after-free detection (with GPA)
+- Double-free detection
+- Memory leak detection
+- Bounds checking on slices
+
+### Build Modes
+
+<Tabs>
+  <Tab title="Debug">
+    Full safety checks, slow execution, large binary
+    ```bash
+    zig build
+    ```
+  </Tab>
+  
+  <Tab title="ReleaseSafe">
+    Most safety checks, optimized, larger binary
+    ```bash
+    zig build -Doptimize=ReleaseSafe
+    ```
+  </Tab>
+  
+  <Tab title="ReleaseFast">
+    Minimal safety, fastest execution, smaller binary
+    ```bash
+    zig build -Doptimize=ReleaseFast
+    ```
+  </Tab>
+  
+  <Tab title="ReleaseSmall">
+    Minimal safety, optimized for size
+    ```bash
+    zig build -Doptimize=ReleaseSmall
+    ```
+  </Tab>
+</Tabs>
+
+## Ownership Patterns
+
+Zig doesn't enforce ownership rules at compile-time, but conventions exist:
+
+```zig
+const Resource = struct {
+    data: []u8,
+    allocator: Allocator,
+    
+    pub fn init(allocator: Allocator, size: usize) !Resource {
+        return Resource{
+            .data = try allocator.alloc(u8, size),
+            .allocator = allocator,
+        };
+    }
+    
+    pub fn deinit(self: *Resource) void {
+        self.allocator.free(self.data);
+    }
+};
+
+test "resource management" {
+    var resource = try Resource.init(std.testing.allocator, 100);
+    defer resource.deinit();
+    // Use resource...
+}
+```
+
+<Tip>
+Store the allocator in structs that manage their own memory for clean deinitialization.
+</Tip>
+
+## Testing Allocator
+
+Use the testing allocator to detect leaks in tests:
+
+```zig
+test "no leaks" {
+    const allocator = std.testing.allocator;
+    
+    const data = try allocator.alloc(u8, 100);
+    defer allocator.free(data);
+    
+    // Test will fail if we forget to free
+}
+```
+
+## Best Practices
+
+<Info>
+- Always use `defer` to pair allocations with frees
+- Use `errdefer` for cleanup on error paths
+- Pass allocators as function parameters
+- Use Arena allocators for temporary allocations
+- Use the testing allocator in tests to detect leaks
+- Store allocators in structs that manage memory
+- Prefer stack allocation when size is known and small
+- Use the General Purpose Allocator during development
+</Info>
+
+<Warning>
+Memory leaks won't be detected at compile-time. Use the testing allocator and General Purpose Allocator to find them during development.
+</Warning>

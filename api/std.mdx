@@ -1,0 +1,494 @@
+---
+title: std - Standard Library
+description: Core exports from the Zig standard library namespace
+---
+
+The `std` namespace is the root of Zig's standard library and provides access to all standard library functionality.
+
+## Overview
+
+The Zig standard library is imported with:
+
+```zig
+const std = @import("std");
+```
+
+This gives you access to all the standard library's data structures, algorithms, and system interfaces.
+
+---
+
+## Data Structures
+
+### ArrayList
+
+<ParamField path="ArrayList" type="fn(comptime T: type) type">
+  A contiguous, growable list of items in memory. This is a wrapper around a slice of `T` values.
+
+  The same allocator must be used throughout its entire lifetime. Initialize directly with `empty` or `initCapacity`, and deinitialize with `deinit` or `toOwnedSlice`.
+
+  **Example:**
+  ```zig
+  const std = @import("std");
+  const ArrayList = std.ArrayList;
+
+  var list = ArrayList(u8).init(allocator);
+  defer list.deinit();
+
+  try list.append(1);
+  try list.append(2);
+  ```
+</ParamField>
+
+### Hash Maps
+
+<ResponseField name="ArrayHashMap" type="type">
+  Hash map with array-based storage for cache-friendly iteration. Maintains insertion order.
+</ResponseField>
+
+<ResponseField name="ArrayHashMapUnmanaged" type="type">
+  Unmanaged variant of ArrayHashMap that does not store an allocator internally.
+</ResponseField>
+
+<ResponseField name="AutoArrayHashMap" type="type">
+  ArrayHashMap that automatically selects hash and equality functions based on key type.
+</ResponseField>
+
+<ResponseField name="AutoHashMap" type="type">
+  HashMap that automatically selects hash and equality functions based on key type.
+</ResponseField>
+
+<ResponseField name="HashMap" type="type">
+  General-purpose hash map implementation.
+</ResponseField>
+
+<ResponseField name="HashMapUnmanaged" type="type">
+  Unmanaged variant of HashMap that does not store an allocator internally.
+</ResponseField>
+
+<ResponseField name="StringHashMap" type="type">
+  HashMap specialized for string keys.
+</ResponseField>
+
+<ResponseField name="StringArrayHashMap" type="type">
+  ArrayHashMap specialized for string keys.
+</ResponseField>
+
+### Bit Sets
+
+<ResponseField name="DynamicBitSet" type="type">
+  Dynamically-sized bit set with allocator management.
+</ResponseField>
+
+<ResponseField name="StaticBitSet" type="type">
+  Fixed-size bit set with compile-time known size.
+</ResponseField>
+
+### Lists and Queues
+
+<ResponseField name="DoublyLinkedList" type="type">
+  A doubly-linked list implementation.
+</ResponseField>
+
+<ResponseField name="SinglyLinkedList" type="type">
+  A singly-linked list implementation.
+</ResponseField>
+
+<ResponseField name="Deque" type="type">
+  Double-ended queue allowing efficient insertion and removal at both ends.
+</ResponseField>
+
+<ResponseField name="PriorityQueue" type="type">
+  Min-heap or max-heap based priority queue.
+</ResponseField>
+
+<ResponseField name="PriorityDequeue" type="type">
+  Priority queue that supports removal from both ends.
+</ResponseField>
+
+### Other Data Structures
+
+<ResponseField name="MultiArrayList" type="type">
+  Structure-of-arrays list for improved cache locality.
+</ResponseField>
+
+<ResponseField name="EnumArray" type="type">
+  Array indexed by enum values.
+</ResponseField>
+
+<ResponseField name="EnumMap" type="type">
+  Map using enum values as keys.
+</ResponseField>
+
+<ResponseField name="EnumSet" type="type">
+  Set of enum values.
+</ResponseField>
+
+<ResponseField name="Treap" type="type">
+  Randomized binary search tree.
+</ResponseField>
+
+---
+
+## Core Modules
+
+### Memory Management
+
+<ResponseField name="mem" type="module">
+  Memory utilities including comparison, copying, and manipulation functions.
+  
+  Location: `lib/std/mem.zig`
+</ResponseField>
+
+<ResponseField name="heap" type="module">
+  Memory allocators including GeneralPurposeAllocator, ArenaAllocator, and page_allocator.
+  
+  Location: `lib/std/heap.zig`
+</ResponseField>
+
+### Debugging and Testing
+
+<ResponseField name="debug" type="module">
+  Debugging utilities including assertions, stack traces, and panic handlers.
+  
+  Location: `lib/std/debug.zig`
+</ResponseField>
+
+<ResponseField name="testing" type="module">
+  Testing utilities for unit tests.
+  
+  Location: `lib/std/testing.zig`
+</ResponseField>
+
+<ResponseField name="log" type="module">
+  Logging functionality with configurable levels and scopes.
+  
+  Location: `lib/std/log.zig`
+</ResponseField>
+
+### Formatting and I/O
+
+<ResponseField name="fmt" type="module">
+  String formatting and parsing utilities.
+  
+  Location: `lib/std/fmt.zig`
+</ResponseField>
+
+<ResponseField name="fs" type="module">
+  Filesystem operations and directory handling.
+  
+  Location: `lib/std/fs.zig`
+</ResponseField>
+
+<ResponseField name="Io" type="type">
+  I/O operations and abstractions.
+  
+  Location: `lib/std/Io.zig`
+</ResponseField>
+
+### System Interfaces
+
+<ResponseField name="os" type="module">
+  Operating system specific functionality (being phased out in favor of `posix`).
+  
+  Location: `lib/std/os.zig`
+</ResponseField>
+
+<ResponseField name="posix" type="module">
+  POSIX system calls and interfaces.
+  
+  Location: `lib/std/posix.zig`
+</ResponseField>
+
+<ResponseField name="process" type="module">
+  Process-related functionality including argument parsing and environment variables.
+  
+  Location: `lib/std/process.zig`
+</ResponseField>
+
+<ResponseField name="Thread" type="type">
+  Threading primitives and utilities.
+  
+  Location: `lib/std/Thread.zig`
+</ResponseField>
+
+### Text Processing
+
+<ResponseField name="ascii" type="module">
+  ASCII character classification and manipulation.
+  
+  Location: `lib/std/ascii.zig`
+</ResponseField>
+
+<ResponseField name="unicode" type="module">
+  Unicode utilities and UTF encoding/decoding.
+  
+  Location: `lib/std/unicode.zig`
+</ResponseField>
+
+### Data Formats
+
+<ResponseField name="json" type="module">
+  JSON parsing and stringification.
+  
+  Location: `lib/std/json.zig`
+</ResponseField>
+
+<ResponseField name="zon" type="module">
+  ZON (Zig Object Notation) parser.
+  
+  Location: `lib/std/zon.zig`
+</ResponseField>
+
+<ResponseField name="base64" type="module">
+  Base64 encoding and decoding.
+  
+  Location: `lib/std/base64.zig`
+</ResponseField>
+
+### Compression and Archives
+
+<ResponseField name="compress" type="module">
+  Compression algorithms (gzip, deflate, etc.).
+  
+  Location: `lib/std/compress.zig`
+</ResponseField>
+
+<ResponseField name="tar" type="module">
+  TAR archive format handling.
+  
+  Location: `lib/std/tar.zig`
+</ResponseField>
+
+<ResponseField name="zip" type="module">
+  ZIP archive format handling.
+  
+  Location: `lib/std/zip.zig`
+</ResponseField>
+
+### Cryptography
+
+<ResponseField name="crypto" type="module">
+  Cryptographic primitives including hashing, encryption, and signatures.
+  
+  Location: `lib/std/crypto.zig`
+</ResponseField>
+
+### Mathematics
+
+<ResponseField name="math" type="module">
+  Mathematical functions and constants.
+  
+  Location: `lib/std/math.zig`
+</ResponseField>
+
+<ResponseField name="simd" type="module">
+  SIMD (Single Instruction Multiple Data) utilities.
+  
+  Location: `lib/std/simd.zig`
+</ResponseField>
+
+### Networking
+
+<ResponseField name="http" type="module">
+  HTTP client and server utilities.
+  
+  Location: `lib/std/http.zig`
+</ResponseField>
+
+### Binary Formats
+
+<ResponseField name="elf" type="module">
+  ELF (Executable and Linkable Format) parser.
+  
+  Location: `lib/std/elf.zig`
+</ResponseField>
+
+<ResponseField name="macho" type="module">
+  Mach-O executable format parser.
+  
+  Location: `lib/std/macho.zig`
+</ResponseField>
+
+<ResponseField name="coff" type="module">
+  COFF (Common Object File Format) parser.
+  
+  Location: `lib/std/coff.zig`
+</ResponseField>
+
+<ResponseField name="dwarf" type="module">
+  DWARF debug information format.
+  
+  Location: `lib/std/dwarf.zig`
+</ResponseField>
+
+<ResponseField name="pdb" type="module">
+  PDB (Program Database) debug format.
+  
+  Location: `lib/std/pdb.zig`
+</ResponseField>
+
+<ResponseField name="wasm" type="module">
+  WebAssembly format utilities.
+  
+  Location: `lib/std/wasm.zig`
+</ResponseField>
+
+### Utilities
+
+<ResponseField name="hash" type="module">
+  Hash functions (not cryptographic).
+  
+  Location: `lib/std/hash.zig`
+</ResponseField>
+
+<ResponseField name="sort" type="module">
+  Sorting algorithms.
+  
+  Location: `lib/std/sort.zig`
+</ResponseField>
+
+<ResponseField name="meta" type="module">
+  Compile-time type introspection and metaprogramming utilities.
+  
+  Location: `lib/std/meta.zig`
+</ResponseField>
+
+<ResponseField name="atomic" type="module">
+  Atomic operations.
+  
+  Location: `lib/std/atomic.zig`
+</ResponseField>
+
+<ResponseField name="once" type="fn">
+  Execute initialization code exactly once.
+  
+  Location: `lib/std/once.zig`
+</ResponseField>
+
+---
+
+## Build System
+
+<ResponseField name="Build" type="type">
+  The build system API for `build.zig` files.
+  
+  See [std.Build API Reference](/api/build) for complete documentation.
+  
+  Location: `lib/std/Build.zig`
+</ResponseField>
+
+---
+
+## Other Types
+
+<ResponseField name="Target" type="type">
+  Target architecture, OS, and ABI information.
+  
+  Location: `lib/std/Target.zig`
+</ResponseField>
+
+<ResponseField name="SemanticVersion" type="type">
+  Semantic versioning parser and utilities.
+  
+  Location: `lib/std/SemanticVersion.zig`
+</ResponseField>
+
+<ResponseField name="Uri" type="type">
+  URI parsing and manipulation.
+  
+  Location: `lib/std/Uri.zig`
+</ResponseField>
+
+<ResponseField name="Random" type="type">
+  Random number generation.
+  
+  Location: `lib/std/Random.zig`
+</ResponseField>
+
+<ResponseField name="Progress" type="type">
+  Progress reporting for long-running operations.
+  
+  Location: `lib/std/Progress.zig`
+</ResponseField>
+
+<ResponseField name="DynLib" type="type">
+  Dynamic library loading.
+  
+  Location: `lib/std/dynamic_library.zig`
+</ResponseField>
+
+<ResponseField name="BufMap" type="type">
+  String-to-string hash map.
+  
+  Location: `lib/std/buf_map.zig`
+</ResponseField>
+
+<ResponseField name="BufSet" type="type">
+  Set of strings.
+  
+  Location: `lib/std/buf_set.zig`
+</ResponseField>
+
+<ResponseField name="StaticStringMap" type="type">
+  Compile-time string map.
+  
+  Location: `lib/std/static_string_map.zig`
+</ResponseField>
+
+---
+
+## Configuration
+
+<ResponseField name="options" type="Options">
+  Stdlib-wide options that can be overridden by the root file.
+  
+  Set by defining `std_options` in your root source file:
+  
+  ```zig
+  pub const std_options = .{
+      .log_level = .debug,
+      .enable_segfault_handler = true,
+  };
+  ```
+</ResponseField>
+
+<Expandable title="Options Fields">
+  <ResponseField name="enable_segfault_handler" type="bool" default="depends on mode">
+    Enable the segfault handler.
+  </ResponseField>
+  
+  <ResponseField name="log_level" type="log.Level" default=".info">
+    The current log level.
+  </ResponseField>
+  
+  <ResponseField name="log_scope_levels" type="[]const log.ScopeLevel" default="&.{}">
+    Per-scope log level configuration.
+  </ResponseField>
+  
+  <ResponseField name="logFn" type="function">
+    Custom logging function.
+  </ResponseField>
+  
+  <ResponseField name="page_size_min" type="?usize" default="null">
+    Overrides `std.heap.page_size_min`.
+  </ResponseField>
+  
+  <ResponseField name="page_size_max" type="?usize" default="null">
+    Overrides `std.heap.page_size_max`.
+  </ResponseField>
+  
+  <ResponseField name="http_disable_tls" type="bool" default="false">
+    Disable TLS support in std.http.Client to reduce binary size.
+  </ResponseField>
+  
+  <ResponseField name="allow_stack_tracing" type="bool" default="!builtin.strip_debug_info">
+    Whether to allow capturing and writing stack traces.
+  </ResponseField>
+</Expandable>
+
+---
+
+## See Also
+
+- [builtin namespace](/api/builtin) - Compiler-provided types and constants
+- [std.Build API](/api/build) - Build system for build.zig files

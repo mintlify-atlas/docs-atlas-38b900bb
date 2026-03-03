@@ -1,0 +1,589 @@
+---
+title: std.Build - Build System API
+description: Build system API for build.zig files
+---
+
+The `std.Build` API provides the build system functionality used in `build.zig` files. This is the primary interface for configuring how Zig projects are compiled.
+
+## Overview
+
+Every `build.zig` file exports a `build` function that receives a `*Build` parameter:
+
+```zig
+const std = @import("std");
+
+pub fn build(b: *std.Build) void {
+    const target = b.standardTargetOptions(.{});
+    const optimize = b.standardOptimizeOption(.{});
+    
+    const exe = b.addExecutable(.{
+        .name = "myapp",
+        .root_module = .{
+            .source_file = b.path("src/main.zig"),
+            .target = target,
+            .optimize = optimize,
+        },
+    });
+    
+    b.installArtifact(exe);
+}
+```
+
+---
+
+## Build Object
+
+The `Build` type is the main entry point for build system operations.
+
+### Key Fields
+
+<ResponseField name="allocator" type="Allocator">
+  Allocator for build-time allocations. Uses arena allocation.
+</ResponseField>
+
+<ResponseField name="install_prefix" type="[]const u8">
+  Installation prefix path (e.g., "/usr" or "zig-out").
+</ResponseField>
+
+<ResponseField name="build_root" type="Cache.Directory">
+  Path to the directory containing build.zig.
+</ResponseField>
+
+<ResponseField name="cache_root" type="Cache.Directory">
+  Path to the cache directory.
+</ResponseField>
+
+<ResponseField name="graph" type="*Graph">
+  Shared state among all Build instances.
+</ResponseField>
+
+---
+
+## Creating Compilation Artifacts
+
+### Executables
+
+<ParamField path="addExecutable" type="fn(*Build, ExecutableOptions) *Step.Compile">
+  Creates a step that builds an executable.
+  
+  **ExecutableOptions:**
+  
+  <Expandable title="Fields">
+    <ParamField path="name" type="[]const u8" required>
+      Name of the executable.
+    </ParamField>
+    
+    <ParamField path="root_module" type="*Module" required>
+      Root module configuration including source file, target, and optimization mode.
+    </ParamField>
+    
+    <ParamField path="version" type="?std.SemanticVersion" default="null">
+      Semantic version of the executable.
+    </ParamField>
+    
+    <ParamField path="linkage" type="?std.builtin.LinkMode" default="null">
+      Linkage mode (static or dynamic).
+    </ParamField>
+    
+    <ParamField path="max_rss" type="usize" default="0">
+      Maximum RSS (resident set size) in bytes.
+    </ParamField>
+    
+    <ParamField path="use_llvm" type="?bool" default="null">
+      Whether to use LLVM backend.
+    </ParamField>
+    
+    <ParamField path="use_lld" type="?bool" default="null">
+      Whether to use LLD linker.
+    </ParamField>
+  </Expandable>
+  
+  **Example:**
+  ```zig
+  const exe = b.addExecutable(.{
+      .name = "myapp",
+      .root_module = .{
+          .source_file = b.path("src/main.zig"),
+          .target = target,
+          .optimize = optimize,
+      },
+  });
+  ```
+</ParamField>
+
+### Libraries
+
+<ParamField path="addLibrary" type="fn(*Build, LibraryOptions) *Step.Compile">
+  Creates a step that builds a library (static or dynamic).
+  
+  **LibraryOptions:**
+  
+  <Expandable title="Fields">
+    <ParamField path="name" type="[]const u8" required>
+      Name of the library.
+    </ParamField>
+    
+    <ParamField path="root_module" type="*Module" required>
+      Root module configuration.
+    </ParamField>
+    
+    <ParamField path="linkage" type="std.builtin.LinkMode" default=".static">
+      Linkage mode: `.static` or `.dynamic`.
+    </ParamField>
+    
+    <ParamField path="version" type="?std.SemanticVersion" default="null">
+      Library version.
+    </ParamField>
+  </Expandable>
+  
+  **Example:**
+  ```zig
+  const lib = b.addLibrary(.{
+      .name = "mylib",
+      .root_module = .{
+          .source_file = b.path("src/lib.zig"),
+          .target = target,
+          .optimize = optimize,
+      },
+      .linkage = .dynamic,
+  });
+  ```
+</ParamField>
+
+### Object Files
+
+<ParamField path="addObject" type="fn(*Build, ObjectOptions) *Step.Compile">
+  Creates a step that builds an object file (.o).
+  
+  **Example:**
+  ```zig
+  const obj = b.addObject(.{
+      .name = "myobj",
+      .root_module = .{
+          .source_file = b.path("src/code.zig"),
+          .target = target,
+          .optimize = optimize,
+      },
+  });
+  ```
+</ParamField>
+
+### Tests
+
+<ParamField path="addTest" type="fn(*Build, TestOptions) *Step.Compile">
+  Creates an executable containing unit tests.
+  
+  Equivalent to `zig test --test-no-exec`. This step does **not** run the tests; use `addRunArtifact` to create a run step.
+  
+  **TestOptions:**
+  
+  <Expandable title="Fields">
+    <ParamField path="name" type="[]const u8" default="'test'">
+      Name of the test executable.
+    </ParamField>
+    
+    <ParamField path="root_module" type="*Module" required>
+      Root module containing tests.
+    </ParamField>
+    
+    <ParamField path="filters" type="[]const []const u8" default="&.{}">
+      Test name filters.
+    </ParamField>
+    
+    <ParamField path="test_runner" type="?Step.Compile.TestRunner" default="null">
+      Custom test runner.
+    </ParamField>
+  </Expandable>
+  
+  **Example:**
+  ```zig
+  const unit_tests = b.addTest(.{
+      .root_module = .{
+          .source_file = b.path("src/main.zig"),
+          .target = target,
+          .optimize = optimize,
+      },
+  });
+  
+  const run_tests = b.addRunArtifact(unit_tests);
+  const test_step = b.step("test", "Run unit tests");
+  test_step.dependOn(&run_tests.step);
+  ```
+</ParamField>
+
+---
+
+## Running Programs
+
+<ParamField path="addRunArtifact" type="fn(*Build, *Step.Compile) *Step.Run">
+  Creates a step to run a compiled artifact.
+  
+  **Example:**
+  ```zig
+  const run_exe = b.addRunArtifact(exe);
+  run_exe.addArg("--verbose");
+  
+  const run_step = b.step("run", "Run the application");
+  run_step.dependOn(&run_exe.step);
+  ```
+</ParamField>
+
+<ParamField path="addSystemCommand" type="fn(*Build, []const []const u8) *Step.Run">
+  Creates a step to run a system command.
+  
+  Be careful using this function as it introduces a system dependency.
+  
+  **Example:**
+  ```zig
+  const git_cmd = b.addSystemCommand(&.{ "git", "rev-parse", "HEAD" });
+  ```
+</ParamField>
+
+---
+
+## Modules
+
+<ParamField path="addModule" type="fn(*Build, []const u8, Module.CreateOptions) *Module">
+  Creates a module and adds it to the package's module set, making it available to other packages which depend on this one.
+  
+  **Example:**
+  ```zig
+  const my_module = b.addModule("mymodule", .{
+      .source_file = b.path("src/module.zig"),
+  });
+  
+  // Other packages can now import this module
+  ```
+</ParamField>
+
+<ParamField path="createModule" type="fn(*Build, Module.CreateOptions) *Module">
+  Creates a private module for use by the current package only.
+  
+  Use `addModule` to create a public module.
+  
+  **Example:**
+  ```zig
+  const utils = b.createModule(.{
+      .source_file = b.path("src/utils.zig"),
+  });
+  
+  exe.root_module.addImport("utils", utils);
+  ```
+</ParamField>
+
+---
+
+## Installation
+
+<ParamField path="installArtifact" type="fn(*Build, *Step.Compile) void">
+  Installs an artifact using default options. Adds the install step to the top-level install step dependencies.
+  
+  **Example:**
+  ```zig
+  b.installArtifact(exe);
+  ```
+</ParamField>
+
+<ParamField path="addInstallArtifact" type="fn(*Build, *Step.Compile, Step.InstallArtifact.Options) *Step.InstallArtifact">
+  Creates an install step for an artifact with custom options. Does not automatically add to top-level install step.
+  
+  **Example:**
+  ```zig
+  const install_exe = b.addInstallArtifact(exe, .{
+      .dest_dir = .{ .override = .{ .custom = "custom/path" } },
+  });
+  b.getInstallStep().dependOn(&install_exe.step);
+  ```
+</ParamField>
+
+<ParamField path="addInstallFile" type="fn(*Build, LazyPath, []const u8) *Step.InstallFile">
+  Installs a file to the installation prefix.
+  
+  **Parameters:**
+  - `source` - Source file path
+  - `dest_rel_path` - Destination path relative to prefix
+  
+  **Example:**
+  ```zig
+  const install_readme = b.addInstallFile(
+      b.path("README.md"),
+      "share/doc/myapp/README.md"
+  );
+  ```
+</ParamField>
+
+<ParamField path="addInstallDirectory" type="fn(*Build, Step.InstallDir.Options) *Step.InstallDir">
+  Installs a directory.
+  
+  **Example:**
+  ```zig
+  b.installDirectory(.{
+      .source_dir = b.path("assets"),
+      .install_dir = .prefix,
+      .install_subdir = "share/myapp/assets",
+  });
+  ```
+</ParamField>
+
+---
+
+## File Operations
+
+<ParamField path="addWriteFiles" type="fn(*Build) *Step.WriteFile">
+  Creates a step that writes files to the cache directory.
+  
+  **Example:**
+  ```zig
+  const wf = b.addWriteFiles();
+  wf.add("version.txt", "1.0.0");
+  const version_file = wf.getDirectory().path(b, "version.txt");
+  ```
+</ParamField>
+
+<ParamField path="addUpdateSourceFiles" type="fn(*Build) *Step.UpdateSourceFiles">
+  Creates a step that updates source files (useful for generated code).
+  
+  **Example:**
+  ```zig
+  const update_files = b.addUpdateSourceFiles();
+  update_files.addCopyFileToSource(generated_file, "src/generated.zig");
+  ```
+</ParamField>
+
+<ParamField path="addConfigHeader" type="fn(*Build, Step.ConfigHeader.Options, anytype) *Step.ConfigHeader">
+  Creates a C header file, possibly based on a template (e.g., config.h.in).
+  
+  **Example:**
+  ```zig
+  const config_h = b.addConfigHeader(.{
+      .style = .{ .cmake = b.path("config.h.in") },
+  }, .{
+      .HAVE_FEATURE_X = 1,
+      .VERSION_STRING = "1.0.0",
+  });
+  
+  exe.addConfigHeader(config_h);
+  ```
+</ParamField>
+
+---
+
+## Build Options
+
+<ParamField path="addOptions" type="fn(*Build) *Step.Options">
+  Creates a set of key-value pairs that can be converted into a Zig source file and imported.
+  
+  Provides a way to expose build.zig values to Zig source code.
+  
+  **Example:**
+  ```zig
+  const options = b.addOptions();
+  options.addOption([]const u8, "version", "1.0.0");
+  options.addOption(bool, "enable_feature_x", true);
+  
+  exe.root_module.addOptions("build_options", options);
+  ```
+  
+  In your source code:
+  ```zig
+  const build_options = @import("build_options");
+  const version = build_options.version;
+  ```
+</ParamField>
+
+---
+
+## User Options
+
+<ParamField path="option" type="fn(*Build, comptime T: type, []const u8, []const u8) ?T">
+  Creates a configuration option to be passed to the build script.
+  
+  Users can set these with `-D` arguments when running `zig build`.
+  
+  Returns `null` when the option is left to default.
+  
+  **Parameters:**
+  - `T` - Type of the option
+  - `name` - Option name
+  - `description` - Help text
+  
+  **Supported types:**
+  - `bool`, `int`, `float`
+  - `enum`
+  - `[]const u8` (string)
+  - `[]const []const u8` (list of strings)
+  - `LazyPath`
+  - `std.zig.BuildId`
+  
+  **Example:**
+  ```zig
+  const enable_feature = b.option(bool, "enable-feature", "Enable feature X") orelse false;
+  const log_level = b.option(enum { debug, info, warn, err }, "log-level", "Log level") orelse .info;
+  
+  const options = b.addOptions();
+  options.addOption(bool, "feature_enabled", enable_feature);
+  ```
+  
+  Usage: `zig build -Denable-feature=true -Dlog-level=debug`
+</ParamField>
+
+<ParamField path="standardOptimizeOption" type="fn(*Build, StandardOptimizeOptionOptions) std.builtin.OptimizeMode">
+  Exposes standard `zig build` options for choosing optimization mode.
+  
+  **Example:**
+  ```zig
+  const optimize = b.standardOptimizeOption(.{});
+  ```
+  
+  Usage: `zig build --release=fast` or `zig build -Doptimize=ReleaseFast`
+</ParamField>
+
+<ParamField path="standardTargetOptions" type="fn(*Build, StandardTargetOptionsArgs) ResolvedTarget">
+  Exposes standard `zig build` options for choosing a target and resolves the target query.
+  
+  **StandardTargetOptionsArgs:**
+  
+  <Expandable title="Fields">
+    <ParamField path="default_target" type="Target.Query" default=".{}">
+      Default target when none specified.
+    </ParamField>
+    
+    <ParamField path="whitelist" type="?[]const Target.Query" default="null">
+      Allowed targets (null means all targets allowed).
+    </ParamField>
+  </Expandable>
+  
+  **Example:**
+  ```zig
+  const target = b.standardTargetOptions(.{});
+  ```
+  
+  Usage: `zig build -Dtarget=x86_64-linux`
+</ParamField>
+
+---
+
+## Steps
+
+<ParamField path="step" type="fn(*Build, []const u8, []const u8) *Step">
+  Creates a new top-level step that users can invoke.
+  
+  **Parameters:**
+  - `name` - Step name (used in `zig build <name>`)
+  - `description` - Help text
+  
+  **Example:**
+  ```zig
+  const docs_step = b.step("docs", "Generate documentation");
+  docs_step.dependOn(&install_docs.step);
+  ```
+  
+  Usage: `zig build docs`
+</ParamField>
+
+<ParamField path="getInstallStep" type="fn(*Build) *Step">
+  Returns the top-level install step.
+  
+  **Example:**
+  ```zig
+  b.getInstallStep().dependOn(&custom_install.step);
+  ```
+</ParamField>
+
+---
+
+## Dependencies
+
+<ParamField path="dependency" type="fn(*Build, []const u8, anytype) *Dependency">
+  Fetches a dependency and returns its Build instance.
+  
+  **Parameters:**
+  - `name` - Dependency name (from build.zig.zon)
+  - `args` - Options to pass to the dependency's build.zig
+  
+  **Example:**
+  ```zig
+  const dep = b.dependency("mylib", .{
+      .target = target,
+      .optimize = optimize,
+  });
+  
+  exe.root_module.addImport("mylib", dep.module("mylib"));
+  ```
+</ParamField>
+
+---
+
+## Utilities
+
+<ParamField path="path" type="fn(*Build, []const u8) LazyPath">
+  References a file or directory relative to the source root.
+  
+  **Example:**
+  ```zig
+  const readme = b.path("README.md");
+  ```
+</ParamField>
+
+<ParamField path="fmt" type="fn(*Build, comptime []const u8, anytype) []u8">
+  String formatting using allocator.
+  
+  **Example:**
+  ```zig
+  const msg = b.fmt("Building version {s}", .{version});
+  ```
+</ParamField>
+
+<ParamField path="dupe" type="fn(*Build, []const u8) []u8">
+  Duplicates a string without handling out of memory.
+  
+  **Example:**
+  ```zig
+  const owned = b.dupe(borrowed_str);
+  ```
+</ParamField>
+
+<ParamField path="pathJoin" type="fn(*Build, []const []const u8) []u8">
+  Joins path components.
+  
+  **Example:**
+  ```zig
+  const full_path = b.pathJoin(&.{ "src", "main.zig" });
+  ```
+</ParamField>
+
+---
+
+## Related Types
+
+### Step
+
+<ResponseField name="Step" type="type">
+  Represents a single build step.
+  
+  Location: `lib/std/Build/Step.zig`
+</ResponseField>
+
+### Module
+
+<ResponseField name="Module" type="type">
+  Represents a Zig module with configuration.
+  
+  Location: `lib/std/Build/Module.zig`
+</ResponseField>
+
+### Cache
+
+<ResponseField name="Cache" type="type">
+  Build cache management.
+  
+  Location: `lib/std/Build/Cache.zig`
+</ResponseField>
+
+---
+
+## See Also
+
+- [std namespace](/api/std) - Standard library exports
+- [builtin namespace](/api/builtin) - Compiler built-ins
+- [Build System Guide](/build/build-zig) - Complete guide to build.zig

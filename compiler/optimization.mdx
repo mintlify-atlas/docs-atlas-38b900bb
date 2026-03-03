@@ -1,0 +1,630 @@
+---
+title: 'Optimization'
+description: 'Optimization levels, strategies, and performance tuning in Zig'
+---
+
+# Optimization
+
+Detailed guide to Zig's optimization capabilities, compiler flags, and performance tuning strategies.
+
+## Optimization Modes
+
+Zig's optimization modes are set with `-O` and determine the overall compilation strategy. See [Compilation Modes](/compiler/compilation-modes) for details.
+
+```bash
+-O Debug          # No optimizations, full safety
+-O ReleaseSafe    # Optimized with safety checks
+-O ReleaseFast    # Maximum performance, no safety
+-O ReleaseSmall   # Optimized for binary size
+```
+
+## Compiler Backend Selection
+
+### LLVM Backend
+
+<Info>
+The LLVM backend provides the most mature and optimized code generation.
+</Info>
+
+```bash
+-fllvm            # Force LLVM backend
+-fno-llvm         # Prevent LLVM backend
+-flibllvm         # Use LLVM API
+-fno-libllvm      # Don't use LLVM API
+```
+
+<Tabs>
+  <Tab title="Build with LLVM">
+    ```bash
+    zig build-exe -O ReleaseFast -fllvm main.zig
+    ```
+  </Tab>
+  <Tab title="Self-Hosted Backend">
+    ```bash
+    zig build-exe -O ReleaseFast -fno-llvm main.zig
+    ```
+  </Tab>
+</Tabs>
+
+### C Backend
+
+```bash
+-fclang           # Force Clang for C/C++ code
+-fno-clang        # Prevent using Clang
+```
+
+## Code Generation Options
+
+### Function Sections
+
+<Info>
+Places each function in a separate section, enabling better dead code elimination.
+</Info>
+
+```bash
+-ffunction-sections      # Each function in separate section
+-fno-function-sections   # All functions in same section
+```
+
+Useful with `--gc-sections` linker flag:
+
+```bash
+zig build-exe -ffunction-sections --gc-sections main.zig
+```
+
+### Data Sections
+
+```bash
+-fdata-sections      # Each data item in separate section
+-fno-data-sections   # All data in same section
+```
+
+### Position Independent Code (PIC)
+
+```bash
+-fPIC         # Force Position Independent Code
+-fno-PIC      # Disable PIC
+-fPIE         # Position Independent Executable
+-fno-PIE      # Disable PIE
+```
+
+<Tabs>
+  <Tab title="Shared Library">
+    ```bash
+    zig build-lib -dynamic -fPIC mylib.zig
+    ```
+  </Tab>
+  <Tab title="Security Hardened">
+    ```bash
+    zig build-exe -fPIE main.zig
+    ```
+  </Tab>
+</Tabs>
+
+## Link Time Optimization (LTO)
+
+<Warning>
+Requires LLVM extensions.
+</Warning>
+
+```bash
+-flto         # Full LTO
+-fno-lto      # Disable LTO (default)
+```
+
+LTO modes:
+
+<CodeGroup>
+```bash Full LTO
+zig build-exe -O ReleaseFast -flto main.zig
+# or explicit:
+zig build-exe -O ReleaseFast -flto=full main.zig
+```
+
+```bash Thin LTO
+zig build-exe -O ReleaseFast -flto=thin main.zig
+```
+</CodeGroup>
+
+### LTO Trade-offs
+
+| Mode | Compile Time | Binary Size | Performance |
+|------|--------------|-------------|-------------|
+| **No LTO** | Fast | Larger | Good |
+| **Thin LTO** | Medium | Medium | Better |
+| **Full LTO** | Slow | Smallest | Best |
+
+<Note>
+**Thin LTO** provides a good balance - most of the performance benefits with faster compile times than full LTO.
+</Note>
+
+## Frame Pointer
+
+```bash
+-fomit-frame-pointer      # Omit frame pointer (optimization)
+-fno-omit-frame-pointer   # Keep frame pointer (debugging)
+```
+
+<Info>
+**Omitting frame pointer:**
+- Frees up a register for optimizations
+- Makes stack unwinding harder
+- Can improve performance by ~1-2%
+
+**Keeping frame pointer:**
+- Better stack traces and profiling
+- Required by some debugging tools
+- Recommended for production when debugging needed
+</Info>
+
+## Stack Features
+
+### Stack Checking
+
+```bash
+-fstack-check         # Enable stack probing
+-fno-stack-check      # Disable stack probing
+```
+
+Detects stack overflows at runtime (small performance cost).
+
+### Stack Protection
+
+```bash
+-fstack-protector     # Enable stack canaries
+-fno-stack-protector  # Disable stack protection
+```
+
+Protects against stack buffer overflows with security canaries.
+
+### Red Zone
+
+```bash
+-mred-zone      # Enable red zone optimization
+-mno-red-zone   # Disable red zone
+```
+
+<Note>
+The red zone is an optimization where leaf functions can use stack space beyond the stack pointer without adjusting it. Required to be disabled for interrupt handlers.
+</Note>
+
+## CPU-Specific Options
+
+### Target CPU
+
+```bash
+-mcpu [cpu]         # Specify target CPU and features
+```
+
+<Tabs>
+  <Tab title="Native">
+    ```bash
+    zig build-exe -mcpu=native main.zig
+    ```
+    Optimizes for the current CPU.
+  </Tab>
+  <Tab title="Specific CPU">
+    ```bash
+    zig build-exe -mcpu=x86_64_v3 main.zig
+    ```
+    Targets x86-64-v3 microarchitecture level.
+  </Tab>
+  <Tab title="Baseline">
+    ```bash
+    zig build-exe -mcpu=baseline main.zig
+    ```
+    Most compatible (default).
+  </Tab>
+</Tabs>
+
+### Code Model
+
+```bash
+-mcmodel=[model]    # Set code model
+```
+
+Available models:
+- `tiny` - Smallest code model
+- `small` - Default for most targets
+- `kernel` - Kernel code
+- `medium` - Medium-sized programs
+- `large` - Large programs
+- `default` - Target-specific default
+
+<CodeGroup>
+```bash Kernel
+zig build-exe -mcmodel=kernel kernel.zig
+```
+
+```bash Large Application
+zig build-exe -mcmodel=large bigapp.zig
+```
+</CodeGroup>
+
+## Debug Information
+
+### Strip Debug Info
+
+```bash
+-fstrip         # Remove debug symbols
+-fno-strip      # Keep debug symbols (default in Debug)
+```
+
+<Info>
+Stripping reduces binary size by 30-70% but makes debugging impossible.
+</Info>
+
+### DWARF Format
+
+```bash
+-gdwarf32       # Use 32-bit DWARF
+-gdwarf64       # Use 64-bit DWARF
+```
+
+### Debug Compression
+
+```bash
+--compress-debug-sections=[format]
+```
+
+Formats:
+- `none` - No compression
+- `zlib` - zlib compression (default)
+- `zstd` - Zstandard compression (better ratio)
+
+<CodeGroup>
+```bash Uncompressed
+zig build-exe --compress-debug-sections=none main.zig
+```
+
+```bash Zstandard
+zig build-exe --compress-debug-sections=zstd main.zig
+```
+</CodeGroup>
+
+## Unwind Tables
+
+```bash
+-funwind-tables        # Sync unwind tables
+-fasync-unwind-tables  # Async unwind tables
+-fno-unwind-tables     # No unwind tables
+```
+
+<Tabs>
+  <Tab title="C++ Exceptions">
+    ```bash
+    zig c++ -funwind-tables program.cpp
+    ```
+  </Tab>
+  <Tab title="Profiling">
+    ```bash
+    zig build-exe -funwind-tables main.zig
+    ```
+    Enables better profiler stack traces.
+  </Tab>
+</Tabs>
+
+## Sanitizers
+
+### UndefinedBehaviorSanitizer (C code)
+
+```bash
+-fsanitize-c[=mode]    # Enable UBSan for C
+-fno-sanitize-c        # Disable UBSan
+```
+
+Modes:
+- `trap` - Insert trap instructions
+- `full` - Insert runtime calls (default)
+
+<CodeGroup>
+```bash Trap Mode
+zig build-exe -fsanitize-c=trap main.zig helper.c
+```
+
+```bash Full Mode
+zig build-exe -fsanitize-c=full main.zig helper.c
+```
+</CodeGroup>
+
+### ThreadSanitizer
+
+```bash
+-fsanitize-thread      # Enable ThreadSanitizer
+-fno-sanitize-thread   # Disable ThreadSanitizer
+```
+
+Detects data races in multithreaded code:
+
+```bash
+zig build-exe -fsanitize-thread server.zig
+```
+
+### Valgrind Support
+
+```bash
+-fvalgrind          # Include Valgrind client requests
+-fno-valgrind       # Omit Valgrind requests
+```
+
+Useful for memory debugging:
+
+```bash
+zig build-exe -O ReleaseSafe -fvalgrind main.zig
+valgrind ./main
+```
+
+## Linker Optimizations
+
+### Garbage Collection
+
+```bash
+--gc-sections       # Remove unused code/data
+--no-gc-sections    # Keep all sections
+```
+
+<Info>
+Combine with `-ffunction-sections` and `-fdata-sections` for best results.
+</Info>
+
+```bash
+zig build-exe -ffunction-sections -fdata-sections --gc-sections main.zig
+```
+
+### Dead Code Elimination (macOS)
+
+```bash
+-dead_strip         # Remove unused code (macOS)
+-dead_strip_dylibs  # Remove unused libraries (macOS)
+```
+
+### Symbol Binding
+
+```bash
+-Bsymbolic    # Bind global references locally
+```
+
+Reduces symbol lookup overhead in shared libraries.
+
+## LLVM-Specific Options
+
+### Optimization Pass Limit
+
+```bash
+-fopt-bisect-limit=[N]    # Only run first N optimization passes
+```
+
+<Note>
+Useful for debugging optimization-related bugs.
+</Note>
+
+```bash
+zig build-exe -O ReleaseFast -fopt-bisect-limit=100 main.zig
+```
+
+## Incremental Compilation
+
+```bash
+-fincremental       # Enable incremental compilation
+-fno-incremental    # Disable incremental compilation
+```
+
+<Info>
+Incremental compilation can significantly speed up rebuilds during development.
+</Info>
+
+## Builtin Functions
+
+```bash
+-fbuiltin          # Enable implicit builtin knowledge
+-fno-builtin       # Disable builtin knowledge
+```
+
+Affects C/C++ builtins like `memcpy`, `strlen`, etc.
+
+## Single-Threaded
+
+```bash
+-fsingle-threaded       # Code assumes single thread
+-fno-single-threaded    # Multi-threaded code
+```
+
+<Tabs>
+  <Tab title="Single-Threaded">
+    ```bash
+    zig build-exe -fsingle-threaded embedded.zig
+    ```
+    
+    Benefits:
+    - No atomic operations overhead
+    - Smaller binaries
+    - Simpler code generation
+  </Tab>
+  <Tab title="Multi-Threaded">
+    ```bash
+    zig build-exe -fno-single-threaded server.zig
+    ```
+    
+    Required for:
+    - Thread-safe code
+    - Concurrent operations
+    - Async I/O
+  </Tab>
+</Tabs>
+
+## Error Tracing
+
+```bash
+-ferror-tracing       # Enable error return traces
+-fno-error-tracing    # Disable error traces
+```
+
+<Info>
+Error traces show the path errors take through the program. Disabled in ReleaseFast/Small by default.
+</Info>
+
+## Reference Tracing
+
+```bash
+-freference-trace[=N]    # Show N lines of reference trace per error
+-fno-reference-trace     # Disable reference traces
+```
+
+```bash
+zig build-exe -freference-trace=10 main.zig
+```
+
+## Fuzzing
+
+```bash
+-ffuzz           # Enable fuzzing instrumentation
+-fno-fuzz        # Disable fuzzing
+```
+
+For use with fuzzing tools like AFL or libFuzzer.
+
+## DLL Export
+
+```bash
+-fdll-export-fns       # Mark exported functions as DLL exports (Windows)
+-fno-dll-export-fns    # Don't mark as DLL exports
+```
+
+## Optimization Strategy Examples
+
+### Maximum Performance
+
+```bash
+zig build-exe \
+  -O ReleaseFast \
+  -fllvm \
+  -flto=thin \
+  -mcpu=native \
+  -ffunction-sections \
+  --gc-sections \
+  -fomit-frame-pointer \
+  main.zig
+```
+
+### Minimum Binary Size
+
+```bash
+zig build-exe \
+  -O ReleaseSmall \
+  -fstrip \
+  -ffunction-sections \
+  -fdata-sections \
+  --gc-sections \
+  -fno-unwind-tables \
+  main.zig
+```
+
+### Balanced Production
+
+```bash
+zig build-exe \
+  -O ReleaseSafe \
+  -fllvm \
+  -fno-strip \
+  -ferror-tracing \
+  --compress-debug-sections=zstd \
+  main.zig
+```
+
+### Debug Build
+
+```bash
+zig build-exe \
+  -O Debug \
+  -fno-strip \
+  -ferror-tracing \
+  -freference-trace=256 \
+  main.zig
+```
+
+## Performance Profiling
+
+<Note>
+Before optimizing compilation flags, profile your code to find actual bottlenecks.
+</Note>
+
+### Time Report
+
+```bash
+--time-report    # Show compilation time breakdown
+```
+
+Sends timing diagnostics when using `--listen`.
+
+### Stack Report
+
+```bash
+-fstack-report   # Show stack size diagnostics
+```
+
+## Benchmarking
+
+<CodeGroup>
+```zig Benchmark Setup
+const std = @import("std");
+const time = std.time;
+
+pub fn main() !void {
+    const start = try time.Instant.now();
+    
+    // Your code here
+    benchmark();
+    
+    const end = try time.Instant.now();
+    const elapsed = end.since(start);
+    
+    std.debug.print("Time: {d}ms\n", .{elapsed / time.ns_per_ms});
+}
+```
+
+```bash Build and Run
+zig build-exe -O Debug benchmark.zig -o bench-debug
+zig build-exe -O ReleaseSafe benchmark.zig -o bench-safe
+zig build-exe -O ReleaseFast benchmark.zig -o bench-fast
+
+time ./bench-debug
+time ./bench-safe
+time ./bench-fast
+```
+</CodeGroup>
+
+## Best Practices
+
+<CardGroup cols={2}>
+  <Card title="Profile First" icon="chart-line">
+    Use profilers to find real bottlenecks before changing compiler flags.
+  </Card>
+  <Card title="Start Simple" icon="play">
+    Begin with `-O ReleaseSafe`, only move to ReleaseFast if needed.
+  </Card>
+  <Card title="Measure Impact" icon="ruler">
+    Benchmark before and after optimization flag changes.
+  </Card>
+  <Card title="Test Thoroughly" icon="vial">
+    Always test optimized builds - optimizations can expose bugs.
+  </Card>
+</CardGroup>
+
+<Note>
+1. **Algorithm matters more** - A better algorithm beats compiler optimizations
+2. **Measure, don't guess** - Profile to find real bottlenecks
+3. **Safety first** - Use ReleaseSafe unless profiling proves it's too slow
+4. **Test optimizations** - Ensure optimized builds work correctly
+5. **Document choices** - Explain why specific optimization flags are used
+</Note>
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Debugging" icon="bug" href="/compiler/debugging">
+    Debug optimized and unoptimized builds
+  </Card>
+  <Card title="Compilation Modes" icon="gauge" href="/compiler/compilation-modes">
+    Understand Debug, ReleaseSafe, ReleaseFast, ReleaseSmall
+  </Card>
+</CardGroup>

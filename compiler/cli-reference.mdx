@@ -1,0 +1,454 @@
+---
+title: 'CLI Reference'
+description: 'Complete reference for all Zig compiler commands and flags'
+---
+
+# Zig Compiler CLI Reference
+
+Complete reference for all Zig compiler commands, options, and flags.
+
+## Commands
+
+### Project Management
+
+#### `zig build`
+
+Build project from `build.zig`.
+
+```bash
+zig build [options]
+```
+
+Builds a Zig project using the build script. The build script defines compilation targets and dependencies.
+
+#### `zig init`
+
+Initialize a Zig package in the current directory.
+
+```bash
+zig init
+```
+
+Creates a new Zig project with a basic `build.zig` and source files.
+
+#### `zig fetch`
+
+Copy a package into global cache and print its hash.
+
+```bash
+zig fetch <package-url>
+```
+
+Downloads and caches a package, printing its content hash for use in `build.zig.zon`.
+
+### Compilation Commands
+
+#### `zig build-exe`
+
+Create executable from source or object files.
+
+```bash
+zig build-exe [options] [files]
+```
+
+<Tabs>
+  <Tab title="Example">
+    ```bash
+    zig build-exe main.zig
+    zig build-exe -O ReleaseFast main.zig
+    zig build-exe -target x86_64-linux main.zig
+    ```
+  </Tab>
+  <Tab title="With C Files">
+    ```bash
+    zig build-exe main.zig helper.c -lc
+    ```
+  </Tab>
+</Tabs>
+
+#### `zig build-lib`
+
+Create library from source or object files.
+
+```bash
+zig build-lib [options] [files]
+```
+
+<Tabs>
+  <Tab title="Static Library">
+    ```bash
+    zig build-lib -static mylib.zig
+    ```
+  </Tab>
+  <Tab title="Dynamic Library">
+    ```bash
+    zig build-lib -dynamic mylib.zig
+    ```
+  </Tab>
+</Tabs>
+
+#### `zig build-obj`
+
+Create object file from source.
+
+```bash
+zig build-obj [options] [files]
+```
+
+Produces a `.o` (or `.obj` on Windows) object file.
+
+#### `zig test`
+
+Perform unit testing.
+
+```bash
+zig test [options] [files]
+```
+
+<CodeGroup>
+```bash Basic
+zig test mytest.zig
+```
+
+```bash With Filter
+zig test mytest.zig --test-filter "MyStruct"
+```
+
+```bash Multiple Filters
+zig test mytest.zig --test-filter "parse" --test-filter "validate"
+```
+</CodeGroup>
+
+#### `zig run`
+
+Create executable and run immediately.
+
+```bash
+zig run [options] [files] [-- [args]]
+```
+
+Compiles and immediately executes the program. Arguments after `--` are passed to the program.
+
+```bash
+zig run main.zig -- --verbose input.txt
+```
+
+### Code Tools
+
+#### `zig fmt`
+
+Reformat Zig source into canonical form.
+
+```bash
+zig fmt [files/dirs]
+```
+
+<Tabs>
+  <Tab title="Format Files">
+    ```bash
+    zig fmt src/
+    zig fmt main.zig lib.zig
+    ```
+  </Tab>
+  <Tab title="Check Only">
+    ```bash
+    zig fmt --check src/
+    ```
+  </Tab>
+</Tabs>
+
+#### `zig ast-check`
+
+Look for simple compile errors in any set of files.
+
+```bash
+zig ast-check [files]
+```
+
+Quickly validates Zig syntax without full semantic analysis.
+
+#### `zig translate-c`
+
+Convert C code to Zig code.
+
+```bash
+zig translate-c [options] [file]
+```
+
+<CodeGroup>
+```bash To stdout
+zig translate-c header.h
+```
+
+```bash To file
+zig translate-c header.h > header.zig
+```
+
+```bash With includes
+zig translate-c -I/usr/include header.h
+```
+</CodeGroup>
+
+<Note>
+The generated Zig code may require manual adjustments for idiomatic Zig patterns.
+</Note>
+
+### C/C++ Compatibility
+
+Zig can be used as a drop-in replacement for various C/C++ tools:
+
+#### `zig cc`
+
+Use Zig as a drop-in C compiler.
+
+```bash
+zig cc [clang-compatible-options]
+```
+
+#### `zig c++`
+
+Use Zig as a drop-in C++ compiler.
+
+```bash
+zig c++ [clang-compatible-options]
+```
+
+#### `zig ar`
+
+Use Zig as a drop-in archiver.
+
+```bash
+zig ar [options] archive.a obj1.o obj2.o
+```
+
+#### Other Tools
+
+- **`zig dlltool`** - Windows DLL tool
+- **`zig lib`** - Windows lib.exe replacement
+- **`zig ranlib`** - Generate archive index
+- **`zig objcopy`** - Copy and translate object files
+- **`zig rc`** - Windows resource compiler
+
+### Information Commands
+
+#### `zig version`
+
+Print version number and exit.
+
+```bash
+zig version
+# Output: 0.16.0
+```
+
+#### `zig env`
+
+Print lib path, std path, cache directory, and version.
+
+```bash
+zig env
+```
+
+<CodeGroup>
+```json Output
+{
+  "zig_exe": "/usr/local/bin/zig",
+  "lib_dir": "/usr/local/lib/zig",
+  "std_dir": "/usr/local/lib/zig/std",
+  "global_cache_dir": "/home/user/.cache/zig",
+  "version": "0.16.0"
+}
+```
+</CodeGroup>
+
+#### `zig targets`
+
+List available compilation targets.
+
+```bash
+zig targets
+```
+
+Displays all supported CPU architectures, operating systems, and ABIs.
+
+#### `zig libc`
+
+Display native libc paths file or validate one.
+
+```bash
+zig libc [path]
+```
+
+#### `zig std`
+
+View standard library documentation in a browser.
+
+```bash
+zig std
+```
+
+#### `zig zen`
+
+Print Zen of Zig and exit.
+
+```bash
+zig zen
+```
+
+## General Options
+
+### Help
+
+```bash
+-h, --help
+```
+
+Print command-specific usage information.
+
+### Color Output
+
+```bash
+--color [auto|off|on]
+```
+
+Enable or disable colored error messages. Default is `auto`.
+
+<Tabs>
+  <Tab title="Auto (default)">
+    ```bash
+    zig build-exe main.zig --color auto
+    ```
+  </Tab>
+  <Tab title="Force On">
+    ```bash
+    zig build-exe main.zig --color on
+    ```
+  </Tab>
+  <Tab title="Force Off">
+    ```bash
+    zig build-exe main.zig --color off
+    ```
+  </Tab>
+</Tabs>
+
+### Concurrency
+
+```bash
+-j<N>
+```
+
+Limit concurrent jobs. Default uses all CPU cores.
+
+```bash
+zig build-exe -j4 main.zig
+```
+
+### Build Artifacts
+
+#### Binary Output
+
+```bash
+-femit-bin[=path]       # (default) Output machine code
+-fno-emit-bin           # Do not output machine code
+```
+
+#### Assembly Output
+
+```bash
+-femit-asm[=path]       # Output .s assembly file
+-fno-emit-asm           # (default) Do not output assembly
+```
+
+#### LLVM IR Output
+
+<Warning>
+Requires LLVM extensions (Zig must be built with LLVM support).
+</Warning>
+
+```bash
+-femit-llvm-ir[=path]   # Produce optimized .ll file
+-fno-emit-llvm-ir       # (default) Do not produce .ll file
+```
+
+#### LLVM Bitcode Output
+
+```bash
+-femit-llvm-bc[=path]   # Produce optimized .bc file
+-fno-emit-llvm-bc       # (default) Do not produce .bc file
+```
+
+#### C Header Output
+
+```bash
+-femit-h[=path]         # Generate C header file
+-fno-emit-h             # (default) Do not generate header
+```
+
+#### Documentation Output
+
+```bash
+-femit-docs[=path]      # Create docs/ directory with HTML
+-fno-emit-docs          # (default) Do not produce documentation
+```
+
+#### Import Library (Windows)
+
+```bash
+-femit-implib[=path]    # (default) Produce import .lib for DLL
+-fno-emit-implib        # Do not produce import library
+```
+
+### Cache Directories
+
+```bash
+--cache-dir [path]         # Override local cache directory
+--global-cache-dir [path]  # Override global cache directory
+--zig-lib-dir [path]       # Override Zig lib directory path
+```
+
+### Compilation Name
+
+```bash
+--name [name]              # Set compilation unit name (not file path)
+```
+
+<Info>
+The name affects the output filename and library names, but is not a file path.
+</Info>
+
+## Supported File Types
+
+| Extension | Type | Description |
+|-----------|------|-------------|
+| `.zig` | Zig source | Zig source code |
+| `.o` | Object | ELF/Mach-O/WebAssembly object |
+| `.obj` | Object | COFF (Windows) object |
+| `.a` | Archive | Static library (ELF/Mach-O/Wasm) |
+| `.lib` | Archive | COFF static library |
+| `.so` | Shared | ELF shared object |
+| `.dll` | Shared | Windows dynamic library |
+| `.dylib` | Shared | macOS dynamic library |
+| `.tbd` | Text | macOS text-based dylib definition |
+| `.s` | Assembly | Target-specific assembly |
+| `.S` | Assembly | Assembly with C preprocessor |
+| `.c` | C source | C source (requires LLVM) |
+| `.cpp`, `.cc`, `.cxx`, `.C`, `.c++` | C++ source | C++ source (requires LLVM) |
+| `.m` | Obj-C | Objective-C (requires LLVM) |
+| `.mm` | Obj-C++ | Objective-C++ (requires LLVM) |
+| `.bc` | LLVM | LLVM IR Module (requires LLVM) |
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Compilation Modes" icon="gauge" href="/compiler/compilation-modes">
+    Learn about Debug, ReleaseSafe, ReleaseFast, and ReleaseSmall modes
+  </Card>
+  <Card title="Optimization" icon="rocket" href="/compiler/optimization">
+    Understand optimization levels and strategies
+  </Card>
+  <Card title="Debugging" icon="bug" href="/compiler/debugging">
+    Debug Zig programs effectively
+  </Card>
+  <Card title="C Interop" icon="link" href="/compiler/c-interop">
+    Work with C code and libraries
+  </Card>
+</CardGroup>

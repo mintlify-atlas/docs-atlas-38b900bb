@@ -1,0 +1,381 @@
+---
+title: 'std.Io - I/O API'
+description: 'Input/Output operations and streaming interfaces'
+---
+
+# I/O API
+
+The `std.Io` module provides input/output operations and streaming interfaces for Zig.
+
+## Core Types
+
+### Reader
+
+```zig
+pub const Reader = @import("Io/Reader.zig");
+```
+
+Provides a streaming reader interface for reading data.
+
+**Fields:**
+
+<ParamField path="buffer" type="[]u8">
+  Internal buffer for buffered data
+</ParamField>
+
+<ParamField path="seek" type="usize">
+  Current read position in the buffer
+</ParamField>
+
+<ParamField path="end" type="usize">
+  End position of valid data in the buffer
+</ParamField>
+
+### Writer
+
+```zig
+pub const Writer = @import("Io/Writer.zig");
+```
+
+Provides a streaming writer interface for writing data.
+
+## Limit
+
+```zig
+pub const Limit = enum(usize) {
+    nothing = 0,
+    unlimited = std.math.maxInt(usize),
+    _,
+};
+```
+
+Represents a limit on the amount of data to process.
+
+### Limit Methods
+
+#### limited
+
+```zig
+pub fn limited(n: usize) Limit
+```
+
+Creates a limit from a usize value.
+
+<ParamField path="n" type="usize" required>
+  The limit value (`std.math.maxInt(usize)` means unlimited)
+</ParamField>
+
+#### limited64
+
+```zig
+pub fn limited64(n: u64) Limit
+```
+
+Creates a limit from a u64 value, capping at `maxInt(usize)`.
+
+#### min
+
+```zig
+pub fn min(a: Limit, b: Limit) Limit
+```
+
+Returns the minimum of two limits.
+
+#### minInt
+
+```zig
+pub fn minInt(l: Limit, n: usize) usize
+```
+
+Returns the minimum of a limit and an integer.
+
+#### slice
+
+```zig
+pub fn slice(l: Limit, s: []u8) []u8
+```
+
+Reduces a slice to respect the limit.
+
+**Example:**
+```zig
+const limit = Limit.limited(10);
+var data = [_]u8{0} ** 100;
+const limited_data = limit.slice(&data); // Returns first 10 bytes
+```
+
+#### subtract
+
+```zig
+pub fn subtract(l: Limit, amount: usize) ?Limit
+```
+
+Reduces the limit by an amount, returning `null` if the limit would be exceeded.
+
+<ParamField path="amount" type="usize" required>
+  Amount to subtract from the limit
+</ParamField>
+
+<ResponseField name="return" type="?Limit">
+  New reduced limit, or `null` if amount exceeds the limit
+</ResponseField>
+
+## Polling
+
+### poll
+
+```zig
+pub fn poll(
+    gpa: Allocator,
+    comptime StreamEnum: type,
+    files: PollFiles(StreamEnum),
+) Poller(StreamEnum)
+```
+
+Creates a poller for monitoring multiple streams.
+
+<ParamField path="gpa" type="Allocator" required>
+  General purpose allocator
+</ParamField>
+
+<ParamField path="StreamEnum" type="type" required>
+  Enum type defining the streams to poll
+</ParamField>
+
+<ParamField path="files" type="PollFiles(StreamEnum)" required>
+  File handles to monitor
+</ParamField>
+
+<ResponseField name="return" type="Poller(StreamEnum)">
+  Poller instance for managing I/O events
+</ResponseField>
+
+**Example:**
+```zig
+const StreamType = enum { stdin, file1, file2 };
+const files = .{
+    .stdin = std.io.getStdIn(),
+    .file1 = try std.fs.cwd().openFile("data1.txt", .{}),
+    .file2 = try std.fs.cwd().openFile("data2.txt", .{}),
+};
+var poller = std.Io.poll(allocator, StreamType, files);
+defer poller.deinit();
+```
+
+### Poller Type
+
+The `Poller` type manages polling multiple I/O streams.
+
+#### poll (method)
+
+```zig
+pub fn poll(self: *Self) !bool
+```
+
+Polls all streams for available data.
+
+<ResponseField name="return" type="bool">
+  `true` if data is available or streams are active, `false` if all streams are closed
+</ResponseField>
+
+#### pollTimeout
+
+```zig
+pub fn pollTimeout(self: *Self, nanoseconds: u64) !bool
+```
+
+Polls streams with a timeout.
+
+<ParamField path="nanoseconds" type="u64" required>
+  Timeout in nanoseconds
+</ParamField>
+
+**Example:**
+```zig
+const has_data = try poller.pollTimeout(1000 * std.time.ns_per_ms); // 1 second
+```
+
+#### reader
+
+```zig
+pub fn reader(self: *Self, which: StreamEnum) *Reader
+```
+
+Gets a reader for a specific stream.
+
+<ParamField path="which" type="StreamEnum" required>
+  Which stream to get the reader for
+</ParamField>
+
+<ResponseField name="return" type="*Reader">
+  Pointer to the reader for the specified stream
+</ResponseField>
+
+#### toOwnedSlice
+
+```zig
+pub fn toOwnedSlice(self: *Self, which: StreamEnum) error{OutOfMemory}![]u8
+```
+
+Extracts buffered data from a stream as an owned slice.
+
+<ParamField path="which" type="StreamEnum" required>
+  Which stream to extract data from
+</ParamField>
+
+<ResponseField name="return" type="[]u8">
+  Owned slice containing the buffered data (caller must free)
+</ResponseField>
+
+#### deinit
+
+```zig
+pub fn deinit(self: *Self) void
+```
+
+Frees resources and cancels any pending I/O operations.
+
+**Example:**
+```zig
+var poller = std.Io.poll(allocator, StreamType, files);
+defer poller.deinit();
+
+while (try poller.poll()) {
+    const stdin_reader = poller.reader(.stdin);
+    const data = stdin_reader.buffered();
+    // Process data...
+}
+```
+
+## TTY Support
+
+```zig
+pub const tty = @import("Io/tty.zig");
+```
+
+Provides terminal (TTY) functionality:
+- Terminal detection
+- Color support detection
+- Terminal configuration
+- ANSI escape sequence handling
+
+## Platform-Specific Behavior
+
+### Windows
+
+On Windows, the I/O system uses:
+- `OVERLAPPED` structures for asynchronous operations
+- `WaitForMultipleObjects` for polling
+- Small buffers for efficient async reads
+
+### POSIX
+
+On POSIX systems, the I/O system uses:
+- `poll()` system call for monitoring file descriptors
+- Direct read/write operations
+- Standard error handling via errno
+
+## Error Handling
+
+### Common I/O Errors
+
+```zig
+// Reader errors
+error.EndOfStream
+error.ReadFailed
+error.OutOfMemory
+
+// Writer errors
+error.WriteFailed
+error.BrokenPipe
+error.OutOfMemory
+```
+
+## Usage Patterns
+
+### Buffered Reading
+
+```zig
+const std = @import("std");
+
+pub fn main() !void {
+    var gpa = std.heap.GeneralPurposeAllocator(.{}){};
+    defer _ = gpa.deinit();
+    const allocator = gpa.allocator();
+
+    const StreamType = enum { stdin };
+    const files = .{ .stdin = std.io.getStdIn() };
+    
+    var poller = std.Io.poll(allocator, StreamType, files);
+    defer poller.deinit();
+
+    while (try poller.poll()) {
+        const r = poller.reader(.stdin);
+        const buffered = r.buffered();
+        if (buffered.len > 0) {
+            std.debug.print("Read: {s}\n", .{buffered});
+            r.discard(buffered.len);
+        }
+    }
+}
+```
+
+### Multiple Stream Polling
+
+```zig
+const StreamType = enum { file1, file2, file3 };
+
+const files = .{
+    .file1 = try std.fs.cwd().openFile("data1.txt", .{}),
+    .file2 = try std.fs.cwd().openFile("data2.txt", .{}),
+    .file3 = try std.fs.cwd().openFile("data3.txt", .{}),
+};
+defer files.file1.close();
+defer files.file2.close();
+defer files.file3.close();
+
+var poller = std.Io.poll(allocator, StreamType, files);
+defer poller.deinit();
+
+while (try poller.pollTimeout(100 * std.time.ns_per_ms)) {
+    inline for (@typeInfo(StreamType).@"enum".fields) |field| {
+        const stream = @field(StreamType, field.name);
+        const r = poller.reader(stream);
+        const data = r.buffered();
+        if (data.len > 0) {
+            std.debug.print("{s}: {s}\n", .{ field.name, data });
+            r.discard(data.len);
+        }
+    }
+}
+```
+
+### Limit-Based Reading
+
+```zig
+const limit = std.Io.Limit.limited(1024); // Read at most 1KB
+var remaining = limit;
+
+while (remaining.nonzero()) {
+    const chunk_size = remaining.minInt(256);
+    var buf: [256]u8 = undefined;
+    const n = try file.read(buf[0..chunk_size]);
+    if (n == 0) break; // EOF
+    
+    // Process data...
+    
+    remaining = remaining.subtract(n) orelse break;
+}
+```
+
+## Best Practices
+
+1. **Always deinit pollers**: Failing to call `deinit()` can leak resources and leave pending I/O operations.
+
+2. **Handle EOF properly**: Check for 0-length reads to detect end of stream.
+
+3. **Use appropriate timeouts**: Infinite polling can block your application; use `pollTimeout()` for responsive UIs.
+
+4. **Manage buffer memory**: Call `toOwnedSlice()` when you need to keep data beyond the lifetime of the poller.
+
+5. **Platform considerations**: Be aware of platform-specific I/O characteristics when writing cross-platform code.

@@ -1,0 +1,236 @@
+---
+title: Installing Zig
+description: How to install the Zig compiler and toolchain on your system
+---
+
+# Installing Zig
+
+This guide will help you install Zig on your system. There are multiple ways to get Zig depending on your platform and needs.
+
+## Download Pre-built Binaries
+
+The easiest way to get started with Zig is to download pre-built binaries from the official website.
+
+<Steps>
+  <Step title="Visit the Zig downloads page">
+    Navigate to [ziglang.org/download](https://ziglang.org/download) to find the latest release for your platform.
+  </Step>
+
+  <Step title="Choose your platform">
+    Zig provides pre-built binaries for:
+    - Linux (x86_64, aarch64, riscv64, loongarch64, s390x)
+    - macOS (x86_64, aarch64)
+    - Windows (x86_64, aarch64)
+    - FreeBSD (x86_64)
+  </Step>
+
+  <Step title="Extract the archive">
+    Download and extract the archive to a directory of your choice:
+
+    <CodeGroup>
+    ```bash Linux/macOS
+    tar xf zig-linux-*.tar.xz
+    ```
+
+    ```powershell Windows
+    Expand-Archive zig-windows-*.zip
+    ```
+    </CodeGroup>
+  </Step>
+
+  <Step title="Add to PATH">
+    Add the Zig binary to your system PATH:
+
+    <CodeGroup>
+    ```bash Linux/macOS (bash/zsh)
+    export PATH=$PATH:/path/to/zig
+    ```
+
+    ```powershell Windows (PowerShell)
+    $env:Path += ";C:\path\to\zig"
+    ```
+    </CodeGroup>
+
+    <Tip>
+    Add this to your shell's configuration file (`.bashrc`, `.zshrc`, etc.) to make it permanent.
+    </Tip>
+  </Step>
+</Steps>
+
+## Building from Source
+
+You can build Zig from source for maximum control and to contribute to development.
+
+### Prerequisites
+
+Building Zig from source requires:
+- CMake 3.15 or later
+- C and C++ compiler (GCC, Clang, or MSVC)
+- Ninja build system (recommended)
+- LLVM, Clang, and LLD libraries (optional, for LLVM backend)
+
+### Build with CMake
+
+<Steps>
+  <Step title="Clone the repository">
+    ```bash
+    git clone https://github.com/ziglang/zig.git
+    cd zig
+    ```
+  </Step>
+
+  <Step title="Create build directory">
+    ```bash
+    mkdir build
+    cd build
+    ```
+  </Step>
+
+  <Step title="Configure with CMake">
+    The CMakeLists.txt:1-38 defines the build configuration:
+
+    ```bash
+    cmake .. \
+      -DCMAKE_BUILD_TYPE=Release \
+      -DCMAKE_INSTALL_PREFIX=/usr/local \
+      -GNinja
+    ```
+
+    <Info>
+    The default install prefix is `stage3` in the build directory. Override with `-DCMAKE_INSTALL_PREFIX`.
+    </Info>
+  </Step>
+
+  <Step title="Build and install">
+    ```bash
+    ninja install
+    ```
+
+    This will create a stage3 build in the installation prefix.
+  </Step>
+</Steps>
+
+### Build with Zig (Bootstrap)
+
+If you already have Zig installed, you can use it to build the latest version:
+
+<Steps>
+  <Step title="Use zig build">
+    From the source directory:build.zig:16:
+
+    ```bash
+    zig build
+    ```
+  </Step>
+
+  <Step title="Install to prefix">
+    ```bash
+    zig build -Doptimize=ReleaseFast --prefix /usr/local
+    ```
+  </Step>
+</Steps>
+
+### Common Build Options
+
+From build.zig and CMakeLists.txt:
+
+- **`-Doptimize=ReleaseFast`** - Optimize for speed
+- **`-Doptimize=ReleaseSmall`** - Optimize for binary size
+- **`-Doptimize=Debug`** - Debug build with safety checks
+- **`-Dtarget=<triple>`** - Cross-compile for specific target
+- **`-Dno-lib`** - Skip copying lib/ files (for development)
+- **`-Denable-llvm`** - Enable LLVM backend
+- **`-DZIG_STATIC=ON`** - Build static binary (CMake)
+
+## Package Managers
+
+<Warning>
+Package manager versions may lag behind the latest Zig release. For the newest features, download from ziglang.org or build from source.
+</Warning>
+
+<Tabs>
+  <Tab title="Homebrew (macOS)">
+    ```bash
+    brew install zig
+    ```
+  </Tab>
+
+  <Tab title="apt (Debian/Ubuntu)">
+    ```bash
+    sudo apt install zig
+    ```
+  </Tab>
+
+  <Tab title="pacman (Arch Linux)">
+    ```bash
+    sudo pacman -S zig
+    ```
+  </Tab>
+
+  <Tab title="Chocolatey (Windows)">
+    ```powershell
+    choco install zig
+    ```
+  </Tab>
+
+  <Tab title="Scoop (Windows)">
+    ```powershell
+    scoop install zig
+    ```
+  </Tab>
+</Tabs>
+
+## Verify Installation
+
+After installation, verify that Zig is properly installed:
+
+<Steps>
+  <Step title="Check version">
+    ```bash
+    zig version
+    ```
+
+    This should output the Zig version, e.g., `0.16.0`.
+  </Step>
+
+  <Step title="Display the Zen of Zig">
+    From main.zig:5641-5655:
+
+    ```bash
+    zig zen
+    ```
+
+    This displays the Zen of Zig:
+    ```
+     * Communicate intent precisely.
+     * Edge cases matter.
+     * Favor reading code over writing code.
+     * Only one obvious way to do things.
+     * Runtime crashes are better than bugs.
+     * Compile errors are better than runtime crashes.
+     * Incremental improvements.
+     * Avoid local maximums.
+     * Reduce the amount one must remember.
+     * Focus on code rather than style.
+     * Resource allocation may fail; resource deallocation must succeed.
+     * Memory is a resource.
+     * Together we serve the users.
+    ```
+  </Step>
+
+  <Step title="View supported targets">
+    ```bash
+    zig targets
+    ```
+
+    This shows all compilation targets that Zig supports, including architectures, operating systems, and C ABIs.
+  </Step>
+</Steps>
+
+## Next Steps
+
+Now that you have Zig installed, you're ready to write your first program!
+
+<Card title="Quick Start Guide" icon="rocket" href="/quickstart">
+  Learn how to create and build your first Zig program
+</Card>

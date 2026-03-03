@@ -1,0 +1,646 @@
+---
+title: 'Debugging'
+description: 'Debugging Zig programs with GDB, LLDB, and built-in tools'
+---
+
+# Debugging Zig Programs
+
+Comprehensive guide to debugging Zig programs using various tools and techniques.
+
+## Debug Symbols
+
+### Strip Control
+
+```bash
+-fstrip         # Remove debug symbols
+-fno-strip      # Keep debug symbols
+```
+
+<Info>
+Debug symbols are kept by default in Debug mode and removed in release modes.
+</Info>
+
+<Tabs>
+  <Tab title="Debug Build">
+    ```bash
+    zig build-exe main.zig
+    # Debug symbols included by default
+    ```
+  </Tab>
+  <Tab title="Release with Symbols">
+    ```bash
+    zig build-exe -O ReleaseSafe -fno-strip main.zig
+    ```
+  </Tab>
+  <Tab title="Release Stripped">
+    ```bash
+    zig build-exe -O ReleaseFast -fstrip main.zig
+    ```
+  </Tab>
+</Tabs>
+
+### DWARF Debug Format
+
+```bash
+-gdwarf32       # Use 32-bit DWARF format
+-gdwarf64       # Use 64-bit DWARF format
+```
+
+<Note>
+DWARF is the standard debugging data format used by GDB and LLDB.
+</Note>
+
+## Built-in Debugging Features
+
+### Stack Traces
+
+Zig provides automatic stack traces on panics in Debug and ReleaseSafe modes:
+
+<CodeGroup>
+```zig Program
+const std = @import("std");
+
+fn foo() void {
+    bar();
+}
+
+fn bar() void {
+    baz();
+}
+
+fn baz() void {
+    @panic("Something went wrong!");
+}
+
+pub fn main() void {
+    foo();
+}
+```
+
+```bash Output (Debug mode)
+$ zig build-exe debug_demo.zig
+$ ./debug_demo
+panic: Something went wrong!
+/path/to/debug_demo.zig:11:5: 0x... in baz (debug_demo)
+    @panic("Something went wrong!");
+    ^
+/path/to/debug_demo.zig:7:8: 0x... in bar (debug_demo)
+    baz();
+       ^
+/path/to/debug_demo.zig:3:8: 0x... in foo (debug_demo)
+    bar();
+       ^
+/path/to/debug_demo.zig:15:8: 0x... in main (debug_demo)
+    foo();
+       ^
+```
+</CodeGroup>
+
+### Error Return Traces
+
+```bash
+-ferror-tracing       # Enable error return traces
+-fno-error-tracing    # Disable error traces
+```
+
+<CodeGroup>
+```zig Error Tracing
+const std = @import("std");
+
+fn readFile() ![]const u8 {
+    return error.FileNotFound;
+}
+
+fn processFile() !void {
+    _ = try readFile();
+}
+
+pub fn main() !void {
+    try processFile();
+}
+```
+
+```bash Output
+$ zig build-exe -ferror-tracing errors.zig
+$ ./errors
+error: FileNotFound
+/path/to/errors.zig:4:5: 0x... in readFile (errors)
+    return error.FileNotFound;
+    ^
+/path/to/errors.zig:8:16: 0x... in processFile (errors)
+    _ = try readFile();
+               ^
+/path/to/errors.zig:12:5: 0x... in main (errors)
+    try processFile();
+    ^
+```
+</CodeGroup>
+
+### Reference Traces
+
+```bash
+-freference-trace[=N]    # Show N lines of reference trace
+-fno-reference-trace     # Disable reference traces
+```
+
+Shows how compile errors propagate through the code:
+
+```bash
+zig build-exe -freference-trace=10 main.zig
+```
+
+## Print Debugging
+
+### Debug Print
+
+```zig
+const std = @import("std");
+
+pub fn main() void {
+    const x: i32 = 42;
+    std.debug.print("Value of x: {d}\n", .{x});
+    
+    const name = "Alice";
+    std.debug.print("Hello, {s}!\n", .{name});
+    
+    const items = [_]i32{1, 2, 3, 4, 5};
+    std.debug.print("Items: {any}\n", .{items});
+}
+```
+
+### Assert
+
+```zig
+const std = @import("std");
+
+pub fn divide(a: i32, b: i32) i32 {
+    std.debug.assert(b != 0);
+    return @divExact(a, b);
+}
+
+pub fn main() void {
+    const result = divide(10, 2);
+    std.debug.print("Result: {d}\n", .{result});
+}
+```
+
+<Warning>
+Assertions are only active in Debug and ReleaseSafe builds. They are compiled out in ReleaseFast and ReleaseSmall.
+</Warning>
+
+## Using GDB
+
+### Basic GDB Workflow
+
+<CodeGroup>
+```bash Build
+zig build-exe -fno-strip main.zig
+```
+
+```bash Start GDB
+gdb ./main
+```
+
+```gdb Common Commands
+(gdb) break main              # Set breakpoint at main
+(gdb) run                     # Start program
+(gdb) next                    # Step over
+(gdb) step                    # Step into
+(gdb) continue                # Continue execution
+(gdb) print variable          # Print variable value
+(gdb) backtrace              # Show stack trace
+(gdb) quit                    # Exit GDB
+```
+</CodeGroup>
+
+### GDB Example Session
+
+<Tabs>
+  <Tab title="Program">
+    ```zig
+    const std = @import("std");
+    
+    fn add(a: i32, b: i32) i32 {
+        return a + b;
+    }
+    
+    pub fn main() void {
+        const x: i32 = 10;
+        const y: i32 = 20;
+        const result = add(x, y);
+        std.debug.print("Result: {d}\n", .{result});
+    }
+    ```
+  </Tab>
+  <Tab title="GDB Session">
+    ```bash
+    $ zig build-exe -fno-strip debug_gdb.zig
+    $ gdb ./debug_gdb
+    
+    (gdb) break main
+    Breakpoint 1 at 0x...: file debug_gdb.zig, line 8.
+    
+    (gdb) run
+    Starting program: ./debug_gdb
+    Breakpoint 1, main () at debug_gdb.zig:8
+    8           const x: i32 = 10;
+    
+    (gdb) next
+    9           const y: i32 = 20;
+    
+    (gdb) print x
+    $1 = 10
+    
+    (gdb) next
+    10          const result = add(x, y);
+    
+    (gdb) step
+    add (a=10, b=20) at debug_gdb.zig:4
+    4           return a + b;
+    
+    (gdb) continue
+    Continuing.
+    Result: 30
+    [Inferior 1 (process ...) exited normally]
+    ```
+  </Tab>
+</Tabs>
+
+### Advanced GDB Features
+
+<CodeGroup>
+```gdb Conditional Breakpoints
+(gdb) break main.zig:42 if x > 10
+```
+
+```gdb Watchpoints
+(gdb) watch variable
+(gdb) rwatch variable  # Read watchpoint
+(gdb) awatch variable  # Access watchpoint
+```
+
+```gdb Pretty Printing
+(gdb) set print pretty on
+(gdb) print my_struct
+```
+</CodeGroup>
+
+## Using LLDB
+
+### Basic LLDB Workflow
+
+<CodeGroup>
+```bash Build
+zig build-exe -fno-strip main.zig
+```
+
+```bash Start LLDB
+lldb ./main
+```
+
+```lldb Common Commands
+(lldb) breakpoint set --name main  # Set breakpoint
+(lldb) process launch              # Start program
+(lldb) thread step-over            # Step over
+(lldb) thread step-in              # Step into
+(lldb) process continue            # Continue
+(lldb) frame variable              # Print variables
+(lldb) bt                          # Backtrace
+(lldb) quit                        # Exit
+```
+</CodeGroup>
+
+### LLDB Example
+
+```bash
+$ zig build-exe -fno-strip debug_lldb.zig
+$ lldb ./debug_lldb
+
+(lldb) target create "./debug_lldb"
+Current executable set to './debug_lldb'
+
+(lldb) b main
+Breakpoint 1: where = debug_lldb`main + ..., address = 0x...
+
+(lldb) run
+Process ... launched: './debug_lldb'
+Process ... stopped
+* thread #1, name = 'debug_lldb', stop reason = breakpoint 1.1
+    frame #0: 0x... debug_lldb`main at debug_lldb.zig:8
+
+(lldb) frame variable
+(i32) x = 10
+(i32) y = 20
+
+(lldb) continue
+Process ... resuming
+Result: 30
+Process ... exited with status = 0
+```
+
+### LLDB vs GDB Commands
+
+| Task | GDB | LLDB |
+|------|-----|------|
+| Set breakpoint | `break main` | `breakpoint set --name main` |
+| Run | `run` | `process launch` |
+| Step over | `next` | `thread step-over` |
+| Step in | `step` | `thread step-in` |
+| Continue | `continue` | `process continue` |
+| Print variable | `print var` | `frame variable var` |
+| Backtrace | `backtrace` | `thread backtrace` |
+
+## Compiler Debug Options
+
+<Warning>
+These options are for debugging the Zig compiler itself, not your programs.
+</Warning>
+
+### Verbose Output
+
+```bash
+--verbose-link              # Display linker invocations
+--verbose-cc                # Display C compiler invocations
+--verbose-air               # Show Zig AIR (Abstract IR)
+--verbose-intern-pool       # Show InternPool debug output
+--verbose-llvm-ir[=path]    # Show unoptimized LLVM IR
+--verbose-llvm-bc=[path]    # Show unoptimized LLVM BC
+--verbose-cimport           # Show C import debug output
+--verbose-llvm-cpu-features # Show LLVM CPU features
+```
+
+### Debug Compilation
+
+```bash
+--debug-compile-errors   # Crash with diagnostics on first compile error
+--debug-incremental      # Enable incremental compilation debug features
+--debug-rt               # Debug compiler runtime libraries
+--debug-log [scope]      # Enable debug logging for scope
+```
+
+<Info>
+These flags require Zig to be built with `-Denable-debug-extensions`.
+</Info>
+
+## Memory Debugging
+
+### Valgrind Integration
+
+```bash
+-fvalgrind        # Include Valgrind client requests
+-fno-valgrind     # Omit Valgrind requests
+```
+
+<Tabs>
+  <Tab title="Build">
+    ```bash
+    zig build-exe -O ReleaseSafe -fvalgrind memory_debug.zig
+    ```
+  </Tab>
+  <Tab title="Run Valgrind">
+    ```bash
+    valgrind --leak-check=full ./memory_debug
+    ```
+  </Tab>
+</Tabs>
+
+### AddressSanitizer (for C code)
+
+```bash
+-fsanitize-c      # Enable UBSan for C code
+```
+
+### ThreadSanitizer
+
+```bash
+-fsanitize-thread    # Detect data races
+```
+
+<CodeGroup>
+```bash Build
+zig build-exe -fsanitize-thread concurrent.zig
+```
+
+```bash Run
+./concurrent
+# ThreadSanitizer will report any data races
+```
+</CodeGroup>
+
+## Debug Logging
+
+### Custom Logging
+
+```zig
+const std = @import("std");
+const log = std.log.scoped(.my_module);
+
+pub fn main() void {
+    log.debug("This is a debug message", .{});
+    log.info("This is an info message", .{});
+    log.warn("This is a warning", .{});
+    log.err("This is an error", .{});
+}
+```
+
+### Log Level Control
+
+<CodeGroup>
+```zig Set Log Level
+pub const std_options = struct {
+    pub const log_level = .debug;
+};
+```
+
+```bash Build with Logging
+zig build-exe --debug-log my_module main.zig
+```
+</CodeGroup>
+
+## Debugging Tests
+
+```bash
+zig test --test-filter "test name" test.zig
+```
+
+<Tabs>
+  <Tab title="Run Specific Test">
+    ```bash
+    zig test --test-filter "add" math.zig
+    ```
+  </Tab>
+  <Tab title="Debug Test">
+    ```bash
+    zig test --test-no-exec math.zig
+    gdb ./zig-cache/.../math
+    ```
+  </Tab>
+</Tabs>
+
+## Debugging in Different Modes
+
+### Debug Mode
+
+<Info>
+Best for debugging:
+- Full debug symbols
+- All safety checks enabled
+- No optimizations
+- Clear stack traces
+</Info>
+
+```bash
+zig build-exe -O Debug main.zig
+gdb ./main
+```
+
+### ReleaseSafe Mode
+
+<Note>
+Good for finding bugs in optimized code:
+- Safety checks still enabled
+- Can add debug symbols with `-fno-strip`
+- Optimizations may make debugging harder
+</Note>
+
+```bash
+zig build-exe -O ReleaseSafe -fno-strip main.zig
+gdb ./main
+```
+
+### ReleaseFast/Small Modes
+
+<Warning>
+Difficult to debug:
+- Safety checks disabled
+- Heavy optimizations
+- Need `-fno-strip` for symbols
+- Stack traces may be incomplete
+</Warning>
+
+```bash
+zig build-exe -O ReleaseFast -fno-strip -ferror-tracing main.zig
+gdb ./main
+```
+
+## Common Debugging Scenarios
+
+### Segmentation Fault
+
+<CodeGroup>
+```bash Find Location
+gdb ./program
+(gdb) run
+... Program received signal SIGSEGV ...
+(gdb) backtrace
+(gdb) frame 0
+(gdb) print variable
+```
+
+```zig Common Causes
+// Null pointer dereference
+var ptr: ?*i32 = null;
+const val = ptr.?;  // Crashes
+
+// Out of bounds access
+const arr = [_]i32{1, 2, 3};
+const val = arr[10];  // Crashes
+
+// Invalid pointer
+var ptr: *i32 = undefined;
+const val = ptr.*;  // Crashes
+```
+</CodeGroup>
+
+### Memory Leak
+
+```bash
+valgrind --leak-check=full --show-leak-kinds=all ./program
+```
+
+### Infinite Loop
+
+<Tabs>
+  <Tab title="Interrupt">
+    ```bash
+    # In GDB/LLDB, press Ctrl+C to interrupt
+    (gdb) interrupt
+    (gdb) backtrace
+    ```
+  </Tab>
+  <Tab title="Prevention">
+    ```zig
+    var iterations: usize = 0;
+    while (condition) {
+        iterations += 1;
+        std.debug.assert(iterations < 1000000);
+        // loop body
+    }
+    ```
+  </Tab>
+</Tabs>
+
+## Debugging Best Practices
+
+<Note>
+1. **Always start with Debug mode** - Use `-O Debug` during development
+2. **Keep debug symbols** - Use `-fno-strip` for release builds you need to debug
+3. **Enable error tracing** - Use `-ferror-tracing` in release modes
+4. **Use assertions liberally** - They catch bugs early in Debug/ReleaseSafe
+5. **Test in ReleaseSafe** - Catch optimization-exposed bugs before ReleaseFast
+6. **Profile before optimizing** - Don't sacrifice debuggability unnecessarily
+7. **Use logging** - Better than removing debug prints
+8. **Write tests** - Catch bugs before debugging is needed
+</Note>
+
+## VSCode Integration
+
+<Tabs>
+  <Tab title="launch.json">
+    ```json
+    {
+        "version": "0.2.0",
+        "configurations": [
+            {
+                "name": "Debug Zig",
+                "type": "lldb",
+                "request": "launch",
+                "program": "${workspaceFolder}/zig-out/bin/myprogram",
+                "args": [],
+                "cwd": "${workspaceFolder}",
+                "preLaunchTask": "zig build"
+            }
+        ]
+    }
+    ```
+  </Tab>
+  <Tab title="tasks.json">
+    ```json
+    {
+        "version": "2.0.0",
+        "tasks": [
+            {
+                "label": "zig build",
+                "type": "shell",
+                "command": "zig build",
+                "group": {
+                    "kind": "build",
+                    "isDefault": true
+                }
+            }
+        ]
+    }
+    ```
+  </Tab>
+</Tabs>
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Compilation Modes" icon="gauge" href="/compiler/compilation-modes">
+    Understand how different modes affect debugging
+  </Card>
+  <Card title="Optimization" icon="rocket" href="/compiler/optimization">
+    Learn when to use which optimization level
+  </Card>
+</CardGroup>

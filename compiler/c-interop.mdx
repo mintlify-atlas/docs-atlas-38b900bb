@@ -1,0 +1,694 @@
+---
+title: 'C Interoperability'
+description: 'Working with C code, libraries, and headers in Zig'
+---
+
+# C Interoperability
+
+Zig provides first-class C interoperability, allowing seamless integration with existing C code and libraries.
+
+## Overview
+
+Zig can:
+- Call C functions directly
+- Use C types and structs
+- Link against C libraries
+- Import C header files
+- Act as a C compiler (`zig cc`)
+- Translate C code to Zig
+
+## Using C Functions
+
+### Linking libc
+
+```bash
+--libc [file]    # Specify libc paths file
+-lc              # Link against system libc
+```
+
+<Tabs>
+  <Tab title="Command Line">
+    ```bash
+    zig build-exe -lc main.zig
+    ```
+  </Tab>
+  <Tab title="build.zig">
+    ```zig
+    const exe = b.addExecutable(.{
+        .name = "myapp",
+        .root_source_file = .{ .path = "src/main.zig" },
+        .target = target,
+        .optimize = optimize,
+    });
+    exe.linkLibC();
+    ```
+  </Tab>
+</Tabs>
+
+### Importing C Headers
+
+<CodeGroup>
+```zig Direct Import
+const c = @cImport({
+    @cInclude("stdio.h");
+    @cInclude("stdlib.h");
+    @cInclude("math.h");
+});
+
+pub fn main() void {
+    _ = c.printf("Hello from C!\n");
+    const result = c.sqrt(16.0);
+    _ = c.printf("sqrt(16) = %f\n", result);
+}
+```
+
+```bash Build
+zig build-exe -lc main.zig
+```
+</CodeGroup>
+
+### With Defines and Include Paths
+
+<CodeGroup>
+```zig With Defines
+const c = @cImport({
+    @cDefine("_GNU_SOURCE", {});
+    @cDefine("DEBUG", "1");
+    @cInclude("features.h");
+});
+```
+
+```bash Include Paths
+zig build-exe -lc -I/usr/local/include main.zig
+```
+</CodeGroup>
+
+## C Types in Zig
+
+### Basic C Types
+
+| C Type | Zig Type | Description |
+|--------|----------|-------------|
+| `int` | `c_int` | C integer |
+| `unsigned int` | `c_uint` | C unsigned integer |
+| `long` | `c_long` | C long |
+| `unsigned long` | `c_ulong` | C unsigned long |
+| `long long` | `c_longlong` | C long long |
+| `short` | `c_short` | C short |
+| `char` | `c_char` | C char |
+| `float` | `f32` | 32-bit float |
+| `double` | `f64` | 64-bit float |
+| `void*` | `*anyopaque` | Opaque pointer |
+
+### Type Example
+
+```zig
+const std = @import("std");
+
+extern fn add(a: c_int, b: c_int) c_int;
+
+pub fn main() void {
+    const x: c_int = 10;
+    const y: c_int = 20;
+    const result = add(x, y);
+    std.debug.print("{d}\n", .{result});
+}
+```
+
+## Calling C Functions
+
+### Extern Functions
+
+<CodeGroup>
+```c C Code (mathlib.c)
+#include <math.h>
+
+double calculate_distance(double x1, double y1, double x2, double y2) {
+    double dx = x2 - x1;
+    double dy = y2 - y1;
+    return sqrt(dx * dx + dy * dy);
+}
+```
+
+```zig Zig Code
+const std = @import("std");
+
+extern fn calculate_distance(x1: f64, y1: f64, x2: f64, y2: f64) f64;
+
+pub fn main() void {
+    const dist = calculate_distance(0.0, 0.0, 3.0, 4.0);
+    std.debug.print("Distance: {d}\n", .{dist});
+}
+```
+
+```bash Build
+zig build-exe -lc main.zig mathlib.c
+```
+</CodeGroup>
+
+### Variadic Functions
+
+```zig
+const c = @cImport({
+    @cInclude("stdio.h");
+});
+
+pub fn main() void {
+    const name = "Alice";
+    const age: c_int = 30;
+    _ = c.printf("Name: %s, Age: %d\n", name.ptr, age);
+}
+```
+
+## C Structs
+
+### Using C Structs
+
+<CodeGroup>
+```c C Header (point.h)
+typedef struct {
+    double x;
+    double y;
+} Point;
+
+Point make_point(double x, double y);
+double point_distance(Point p1, Point p2);
+```
+
+```c C Implementation (point.c)
+#include "point.h"
+#include <math.h>
+
+Point make_point(double x, double y) {
+    Point p = {x, y};
+    return p;
+}
+
+double point_distance(Point p1, Point p2) {
+    double dx = p2.x - p1.x;
+    double dy = p2.y - p1.y;
+    return sqrt(dx * dx + dy * dy);
+}
+```
+
+```zig Zig Usage
+const c = @cImport({
+    @cInclude("point.h");
+});
+
+pub fn main() void {
+    const p1 = c.make_point(0.0, 0.0);
+    const p2 = c.make_point(3.0, 4.0);
+    const dist = c.point_distance(p1, p2);
+    std.debug.print("Distance: {d}\n", .{dist});
+}
+```
+
+```bash Build
+zig build-exe -lc -I. main.zig point.c
+```
+</CodeGroup>
+
+## Linking C Libraries
+
+### System Libraries
+
+```bash
+-l[lib]              # Link library
+-L[dir]              # Add library search path
+-I[dir]              # Add include search path
+```
+
+<Tabs>
+  <Tab title="Math Library">
+    ```bash
+    zig build-exe -lc -lm main.zig
+    ```
+  </Tab>
+  <Tab title="Custom Location">
+    ```bash
+    zig build-exe -lc -L/opt/mylib/lib -I/opt/mylib/include -lmylib main.zig
+    ```
+  </Tab>
+  <Tab title="Multiple Libraries">
+    ```bash
+    zig build-exe -lc -lm -lpthread -lssl -lcrypto main.zig
+    ```
+  </Tab>
+</Tabs>
+
+### Using build.zig
+
+<CodeGroup>
+```zig System Library
+const exe = b.addExecutable(.{
+    .name = "myapp",
+    .root_source_file = .{ .path = "src/main.zig" },
+    .target = target,
+    .optimize = optimize,
+});
+
+exe.linkLibC();
+exe.linkSystemLibrary("ssl");
+exe.linkSystemLibrary("crypto");
+```
+
+```zig Static Library
+exe.addObjectFile(.{ .path = "/path/to/libmylib.a" });
+```
+
+```zig Include Paths
+exe.addIncludePath(.{ .path = "/usr/local/include" });
+exe.addLibraryPath(.{ .path = "/usr/local/lib" });
+```
+</CodeGroup>
+
+## Compiling C Code
+
+### C Source Files
+
+```bash
+zig build-exe main.zig helper.c utils.c -lc
+```
+
+### With Flags
+
+```bash
+-cflags [flags] --    # Set C compiler flags
+```
+
+<CodeGroup>
+```bash Basic Flags
+zig build-exe main.zig file.c -lc -cflags -O2 -Wall -Wextra --
+```
+
+```bash With Defines
+zig build-exe main.zig file.c -lc -cflags -DDEBUG -D_GNU_SOURCE --
+```
+</CodeGroup>
+
+### In build.zig
+
+```zig
+const exe = b.addExecutable(.{
+    .name = "myapp",
+    .root_source_file = .{ .path = "src/main.zig" },
+    .target = target,
+    .optimize = optimize,
+});
+
+exe.linkLibC();
+
+exe.addCSourceFile(.{
+    .file = .{ .path = "src/helper.c" },
+    .flags = &.{
+        "-Wall",
+        "-Wextra",
+        "-O2",
+        "-DDEBUG",
+    },
+});
+```
+
+## Translating C to Zig
+
+### `zig translate-c`
+
+Convert C code to Zig:
+
+<CodeGroup>
+```bash Basic Translation
+zig translate-c input.h > output.zig
+```
+
+```bash With Includes
+zig translate-c -I/usr/include input.h > output.zig
+```
+
+```bash With Defines
+zig translate-c -DDEBUG -D_GNU_SOURCE input.h > output.zig
+```
+</CodeGroup>
+
+### Example Translation
+
+<Tabs>
+  <Tab title="C Header">
+    ```c
+    // math_utils.h
+    #ifndef MATH_UTILS_H
+    #define MATH_UTILS_H
+    
+    int add(int a, int b);
+    int multiply(int a, int b);
+    
+    typedef struct {
+        int x;
+        int y;
+    } Point;
+    
+    Point make_point(int x, int y);
+    
+    #endif
+    ```
+  </Tab>
+  <Tab title="Translate">
+    ```bash
+    zig translate-c math_utils.h > math_utils.zig
+    ```
+  </Tab>
+  <Tab title="Generated Zig">
+    ```zig
+    pub extern fn add(a: c_int, b: c_int) c_int;
+    pub extern fn multiply(a: c_int, b: c_int) c_int;
+    
+    pub const struct_Point = extern struct {
+        x: c_int,
+        y: c_int,
+    };
+    
+    pub const Point = struct_Point;
+    pub extern fn make_point(x: c_int, y: c_int) Point;
+    ```
+  </Tab>
+</Tabs>
+
+<Note>
+The generated Zig code may need manual cleanup for idiomatic Zig patterns.
+</Note>
+
+## Zig as a C Compiler
+
+### `zig cc`
+
+Use Zig as a drop-in C compiler:
+
+<CodeGroup>
+```bash Compile C
+zig cc -o program main.c helper.c -lm
+```
+
+```bash With Optimization
+zig cc -O2 -o program main.c -lm
+```
+
+```bash Cross-Compile
+zig cc -target x86_64-linux-gnu -o program main.c
+```
+</CodeGroup>
+
+### `zig c++`
+
+Use Zig as a C++ compiler:
+
+```bash
+zig c++ -o program main.cpp -lstdc++
+```
+
+### Benefits
+
+<CardGroup cols={2}>
+  <Card title="Cross-Compilation" icon="globe">
+    Easily cross-compile C/C++ code without separate toolchains
+  </Card>
+  <Card title="Bundled Toolchain" icon="box">
+    No need to install separate C compiler or libc
+  </Card>
+  <Card title="Target Support" icon="bullseye">
+    Support for many targets out of the box
+  </Card>
+  <Card title="Consistent" icon="check">
+    Same compiler across all platforms
+  </Card>
+</CardGroup>
+
+## C String Handling
+
+### Null-Terminated Strings
+
+<CodeGroup>
+```zig Zig to C String
+const std = @import("std");
+const c = @cImport({
+    @cInclude("stdio.h");
+});
+
+pub fn main() void {
+    const zig_string = "Hello, World!";
+    const c_string: [*:0]const u8 = zig_string.ptr;
+    _ = c.puts(c_string);
+}
+```
+
+```zig C to Zig String
+const std = @import("std");
+
+extern fn get_name() [*:0]const u8;
+
+pub fn main() void {
+    const c_str = get_name();
+    const zig_str = std.mem.span(c_str);
+    std.debug.print("Name: {s}\n", .{zig_str});
+}
+```
+</CodeGroup>
+
+### String Literals
+
+```zig
+const c = @cImport({
+    @cInclude("string.h");
+});
+
+pub fn main() void {
+    const str1 = "Hello";
+    const str2 = "World";
+    
+    const result = c.strcmp(str1.ptr, str2.ptr);
+    std.debug.print("strcmp result: {d}\n", .{result});
+}
+```
+
+## Memory Management
+
+### Using C Allocators
+
+<CodeGroup>
+```zig malloc/free
+const c = @cImport({
+    @cInclude("stdlib.h");
+});
+
+pub fn main() void {
+    const ptr = c.malloc(1024);
+    defer c.free(ptr);
+    
+    // Use allocated memory
+    const slice: [*]u8 = @ptrCast(ptr);
+    slice[0] = 42;
+}
+```
+
+```zig C Allocator Wrapper
+const std = @import("std");
+
+pub fn main() !void {
+    const allocator = std.heap.c_allocator;
+    const data = try allocator.alloc(u8, 1024);
+    defer allocator.free(data);
+    
+    data[0] = 42;
+}
+```
+</CodeGroup>
+
+## Error Handling
+
+### C errno
+
+```zig
+const std = @import("std");
+const c = @cImport({
+    @cInclude("errno.h");
+    @cInclude("stdio.h");
+});
+
+pub fn main() void {
+    const file = c.fopen("nonexistent.txt", "r");
+    if (file == null) {
+        const err = c.errno;
+        std.debug.print("Error: {d}\n", .{err});
+        return;
+    }
+    defer _ = c.fclose(file);
+}
+```
+
+### Wrapping C Errors
+
+```zig
+const std = @import("std");
+
+const FileError = error{
+    NotFound,
+    PermissionDenied,
+    Unknown,
+};
+
+extern fn c_open_file(path: [*:0]const u8) ?*anyopaque;
+
+fn openFile(path: []const u8) FileError!*anyopaque {
+    const c_path = path.ptr;
+    return c_open_file(c_path) orelse return FileError.NotFound;
+}
+```
+
+## Callbacks
+
+### Function Pointers
+
+<CodeGroup>
+```c C Header
+typedef void (*callback_t)(int value);
+void register_callback(callback_t cb);
+void trigger_callback();
+```
+
+```zig Zig Implementation
+const c = @cImport({
+    @cInclude("callbacks.h");
+});
+
+fn myCallback(value: c_int) callconv(.C) void {
+    std.debug.print("Callback called with: {d}\n", .{value});
+}
+
+pub fn main() void {
+    c.register_callback(myCallback);
+    c.trigger_callback();
+}
+```
+</CodeGroup>
+
+<Warning>
+Callbacks must use `.C` calling convention: `callconv(.C)`
+</Warning>
+
+## Complete Example
+
+<CodeGroup>
+```c C Library (mylib.h)
+#ifndef MYLIB_H
+#define MYLIB_H
+
+typedef struct {
+    int width;
+    int height;
+} Rectangle;
+
+Rectangle make_rectangle(int w, int h);
+int rectangle_area(Rectangle rect);
+void print_rectangle(Rectangle rect);
+
+#endif
+```
+
+```c C Implementation (mylib.c)
+#include "mylib.h"
+#include <stdio.h>
+
+Rectangle make_rectangle(int w, int h) {
+    Rectangle rect = {w, h};
+    return rect;
+}
+
+int rectangle_area(Rectangle rect) {
+    return rect.width * rect.height;
+}
+
+void print_rectangle(Rectangle rect) {
+    printf("Rectangle: %dx%d\n", rect.width, rect.height);
+}
+```
+
+```zig Zig Usage (main.zig)
+const std = @import("std");
+const c = @cImport({
+    @cInclude("mylib.h");
+});
+
+pub fn main() void {
+    const rect = c.make_rectangle(10, 20);
+    c.print_rectangle(rect);
+    
+    const area = c.rectangle_area(rect);
+    std.debug.print("Area: {d}\n", .{area});
+}
+```
+
+```bash Build and Run
+zig build-exe -lc -I. main.zig mylib.c
+./main
+# Output:
+# Rectangle: 10x20
+# Area: 200
+```
+</CodeGroup>
+
+## Common Patterns
+
+### Opaque Pointers
+
+```zig
+const FileHandle = opaque {};
+
+extern fn open_file(path: [*:0]const u8) ?*FileHandle;
+extern fn close_file(handle: *FileHandle) void;
+extern fn read_file(handle: *FileHandle, buffer: [*]u8, size: usize) isize;
+
+pub fn main() !void {
+    const handle = open_file("file.txt") orelse return error.FileNotFound;
+    defer close_file(handle);
+    
+    var buffer: [1024]u8 = undefined;
+    const bytes_read = read_file(handle, &buffer, buffer.len);
+    // ...
+}
+```
+
+### Bitfields
+
+```zig
+const Flags = packed struct {
+    read: bool,
+    write: bool,
+    execute: bool,
+    _padding: u29 = 0,
+};
+
+extern fn set_permissions(flags: Flags) void;
+```
+
+## Best Practices
+
+<Note>
+1. **Use `@cImport`** - Let Zig translate C headers automatically
+2. **Link libc explicitly** - Always add `-lc` when using C code
+3. **Check C function returns** - C functions don't use Zig's error model
+4. **Use correct calling convention** - Callbacks need `callconv(.C)`
+5. **Handle null pointers** - C pointers can be null
+6. **Mind string encoding** - C uses null-terminated strings
+7. **Test thoroughly** - C interop can have subtle issues
+8. **Prefer Zig implementations** - When possible, use native Zig code
+</Note>
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="CLI Reference" icon="terminal" href="/compiler/cli-reference">
+    Complete CLI flag reference
+  </Card>
+  <Card title="Build System" icon="hammer" href="/build-system/overview">
+    Learn about build.zig
+  </Card>
+</CardGroup>

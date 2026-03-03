@@ -1,122 +1,131 @@
 {
   "$schema": "https://mintlify.com/docs.json",
-  "theme": "mint",
-  "name": "Mint Starter Kit",
+  "name": "Zig",
+  "theme": "aspen",
   "colors": {
-    "primary": "#16A34A",
-    "light": "#07C983",
-    "dark": "#15803D"
+    "primary": "#f7a41d",
+    "light": "#fdb830",
+    "dark": "#e69500"
   },
-  "favicon": "/favicon.svg",
+  "navbar": {
+    "primary": {
+      "type": "github",
+      "href": "https://github.com/ziglang/zig"
+    }
+  },
+  "footer": {
+    "socials": {
+      "github": "https://github.com/ziglang/zig"
+    }
+  },
   "navigation": {
     "tabs": [
       {
-        "tab": "Guides",
+        "tab": "Documentation",
         "groups": [
           {
-            "group": "Getting started",
+            "group": "Get Started",
             "pages": [
-              "index",
-              "quickstart",
-              "development"
+              "introduction",
+              "installation",
+              "quickstart"
             ]
           },
           {
-            "group": "Customization",
+            "group": "Language Guide",
             "pages": [
-              "essentials/settings",
-              "essentials/navigation"
+              "language/basics",
+              "language/types",
+              "language/control-flow",
+              "language/functions",
+              "language/structs-enums",
+              "language/pointers",
+              "language/error-handling",
+              "language/comptime",
+              "language/memory-management",
+              "language/modules"
             ]
           },
           {
-            "group": "Writing content",
+            "group": "Build System",
             "pages": [
-              "essentials/markdown",
-              "essentials/code",
-              "essentials/images",
-              "essentials/reusable-snippets"
+              "build/build-zig",
+              "build/packages",
+              "build/targets",
+              "build/cross-compilation"
             ]
           },
           {
-            "group": "AI tools",
+            "group": "Standard Library",
             "pages": [
-              "ai-tools/cursor",
-              "ai-tools/claude-code",
-              "ai-tools/windsurf"
+              "stdlib/overview",
+              "stdlib/allocators",
+              "stdlib/testing",
+              "stdlib/key-modules"
+            ]
+          },
+          {
+            "group": "Compiler",
+            "pages": [
+              "compiler/cli-reference",
+              "compiler/compilation-modes",
+              "compiler/optimization",
+              "compiler/debugging",
+              "compiler/c-interop"
             ]
           }
         ]
       },
       {
-        "tab": "API reference",
+        "tab": "API Reference",
         "groups": [
           {
-            "group": "API documentation",
+            "group": "Core",
             "pages": [
-              "api-reference/introduction"
+              "api/std",
+              "api/builtin",
+              "api/build"
             ]
           },
           {
-            "group": "Endpoint examples",
+            "group": "Data Structures",
             "pages": [
-              "api-reference/endpoint/get",
-              "api-reference/endpoint/create",
-              "api-reference/endpoint/delete",
-              "api-reference/endpoint/webhook"
+              "api/array-list",
+              "api/hash-map",
+              "api/linked-list",
+              "api/bit-set"
+            ]
+          },
+          {
+            "group": "Memory",
+            "pages": [
+              "api/allocator",
+              "api/heap",
+              "api/arena"
+            ]
+          },
+          {
+            "group": "System",
+            "pages": [
+              "api/fs",
+              "api/io",
+              "api/os",
+              "api/process",
+              "api/thread"
+            ]
+          },
+          {
+            "group": "Utilities",
+            "pages": [
+              "api/fmt",
+              "api/json",
+              "api/crypto",
+              "api/math",
+              "api/time"
             ]
           }
         ]
       }
-    ],
-    "global": {
-      "anchors": [
-        {
-          "anchor": "Documentation",
-          "href": "https://mintlify.com/docs",
-          "icon": "book-open-cover"
-        },
-        {
-          "anchor": "Blog",
-          "href": "https://mintlify.com/blog",
-          "icon": "newspaper"
-        }
-      ]
-    }
-  },
-  "logo": {
-    "light": "/logo/light.svg",
-    "dark": "/logo/dark.svg"
-  },
-  "navbar": {
-    "links": [
-      {
-        "label": "Support",
-        "href": "mailto:hi@mintlify.com"
-      }
-    ],
-    "primary": {
-      "type": "button",
-      "label": "Dashboard",
-      "href": "https://dashboard.mintlify.com"
-    }
-  },
-  "contextual": {
-    "options": [
-     "copy",
-     "view",
-     "chatgpt",
-     "claude",
-     "perplexity",
-     "mcp",
-     "cursor",
-     "vscode"
-   ]
-  },
-  "footer": {
-    "socials": {
-      "x": "https://x.com/mintlify",
-      "github": "https://github.com/mintlify",
-      "linkedin": "https://linkedin.com/company/mintlify"
-    }
+    ]
   }
 }

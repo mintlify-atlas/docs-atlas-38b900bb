@@ -1,0 +1,479 @@
+---
+title: 'Compilation Modes'
+description: 'Debug, ReleaseSafe, ReleaseFast, and ReleaseSmall compilation modes'
+---
+
+# Compilation Modes
+
+Zig provides four compilation modes that offer different trade-offs between runtime performance, safety checks, and binary size.
+
+## Overview
+
+The compilation mode is specified with the `-O` flag:
+
+```bash
+-O [mode]
+```
+
+Where `[mode]` is one of:
+- `Debug` (default)
+- `ReleaseSafe`
+- `ReleaseFast`
+- `ReleaseSmall`
+
+## Mode Comparison
+
+| Feature | Debug | ReleaseSafe | ReleaseFast | ReleaseSmall |
+|---------|-------|-------------|-------------|-------------|
+| **Optimizations** | Off | On | On | On |
+| **Safety Checks** | On | On | Off | Off |
+| **Binary Size** | Largest | Large | Medium | Smallest |
+| **Compile Speed** | Fastest | Medium | Medium | Slowest |
+| **Runtime Speed** | Slowest | Medium | Fastest | Medium |
+
+## Debug Mode
+
+<Info>
+Default mode when no `-O` flag is specified.
+</Info>
+
+```bash
+zig build-exe main.zig
+zig build-exe -O Debug main.zig  # Explicit
+```
+
+### Characteristics
+
+- **Optimizations:** Disabled
+- **Safety checks:** Enabled
+- **Assertions:** Enabled
+- **Debug info:** Full debug symbols included
+- **Stack traces:** Enabled with full information
+
+### Use Cases
+
+<CardGroup cols={2}>
+  <Card title="Development" icon="code">
+    Day-to-day development work
+  </Card>
+  <Card title="Testing" icon="flask">
+    Running test suites
+  </Card>
+  <Card title="Debugging" icon="bug">
+    Troubleshooting with debuggers
+  </Card>
+  <Card title="Learning" icon="book">
+    Exploring Zig features
+  </Card>
+</CardGroup>
+
+### Safety Checks Enabled
+
+<Tabs>
+  <Tab title="Integer Overflow">
+    ```zig
+    const std = @import("std");
+    
+    pub fn main() void {
+        var x: u8 = 255;
+        x += 1;  // Panic in Debug/ReleaseSafe
+    }
+    ```
+  </Tab>
+  <Tab title="Out of Bounds">
+    ```zig
+    const std = @import("std");
+    
+    pub fn main() void {
+        const arr = [_]i32{1, 2, 3};
+        const val = arr[10];  // Panic in Debug/ReleaseSafe
+    }
+    ```
+  </Tab>
+  <Tab title="Null Pointer">
+    ```zig
+    const std = @import("std");
+    
+    pub fn main() void {
+        var ptr: ?*i32 = null;
+        const val = ptr.?;  // Panic in Debug/ReleaseSafe
+    }
+    ```
+  </Tab>
+</Tabs>
+
+### Example Output
+
+```bash
+$ zig build-exe -O Debug main.zig
+$ ls -lh main
+-rwxr-xr-x 1 user user 856K main
+```
+
+## ReleaseSafe Mode
+
+```bash
+zig build-exe -O ReleaseSafe main.zig
+```
+
+### Characteristics
+
+- **Optimizations:** Enabled for performance
+- **Safety checks:** Enabled (all runtime checks)
+- **Assertions:** Enabled
+- **Debug info:** Can be included with `-fno-strip`
+- **Stack traces:** Available on errors
+
+### Use Cases
+
+<CardGroup cols={2}>
+  <Card title="Production" icon="server">
+    Production deployments requiring safety
+  </Card>
+  <Card title="Critical Systems" icon="shield-check">
+    Safety-critical applications
+  </Card>
+  <Card title="Financial" icon="dollar">
+    Financial/medical software
+  </Card>
+  <Card title="Long-Running" icon="clock">
+    Services that must not crash
+  </Card>
+</CardGroup>
+
+### Trade-offs
+
+<Note>
+**Performance Impact:** Safety checks add overhead (typically 5-15% slower than ReleaseFast).
+
+**Binary Size:** Larger than ReleaseFast due to safety checking code.
+
+**Best For:** When correctness is more important than peak performance.
+</Note>
+
+### Example
+
+<CodeGroup>
+```bash Build
+zig build-exe -O ReleaseSafe server.zig
+```
+
+```bash Size Comparison
+$ ls -lh server
+-rwxr-xr-x 1 user user 284K server  # ReleaseSafe
+```
+</CodeGroup>
+
+## ReleaseFast Mode
+
+```bash
+zig build-exe -O ReleaseFast main.zig
+```
+
+### Characteristics
+
+- **Optimizations:** Maximum performance optimizations
+- **Safety checks:** Disabled
+- **Assertions:** Disabled (compile-time `unreachable` only)
+- **Debug info:** Stripped by default
+- **Stack traces:** Not available
+
+### Use Cases
+
+<CardGroup cols={2}>
+  <Card title="Games" icon="gamepad">
+    Game engines and real-time graphics
+  </Card>
+  <Card title="HPC" icon="rocket">
+    High-performance computing
+  </Card>
+  <Card title="Embedded" icon="microchip">
+    Performance-critical embedded systems
+  </Card>
+  <Card title="Benchmarks" icon="gauge">
+    Competitive benchmarking
+  </Card>
+</CardGroup>
+
+### Behavior Differences
+
+<Warning>
+**Undefined Behavior:** Operations that would panic in Debug/ReleaseSafe modes may cause undefined behavior.
+
+**No Safety Net:** Integer overflow, out-of-bounds access, and null dereferences are unchecked.
+
+**Use With Caution:** Thoroughly test with Debug or ReleaseSafe first.
+</Warning>
+
+<Tabs>
+  <Tab title="Integer Overflow">
+    ```zig
+    var x: u8 = 255;
+    x += 1;  // Wraps to 0 (undefined behavior)
+    ```
+  </Tab>
+  <Tab title="Array Bounds">
+    ```zig
+    const arr = [_]i32{1, 2, 3};
+    const val = arr[10];  // Undefined behavior
+    ```
+  </Tab>
+  <Tab title="Null Dereference">
+    ```zig
+    var ptr: ?*i32 = null;
+    const val = ptr.?;  // Undefined behavior
+    ```
+  </Tab>
+</Tabs>
+
+### Performance Example
+
+```bash
+$ zig build-exe -O ReleaseFast benchmark.zig
+$ ./benchmark
+Time: 1.23s  # Fastest execution time
+```
+
+## ReleaseSmall Mode
+
+```bash
+zig build-exe -O ReleaseSmall main.zig
+```
+
+### Characteristics
+
+- **Optimizations:** Optimized for binary size
+- **Safety checks:** Disabled
+- **Assertions:** Disabled
+- **Debug info:** Stripped by default
+- **Code generation:** Prefers smaller code over speed
+
+### Use Cases
+
+<CardGroup cols={2}>
+  <Card title="Embedded" icon="microchip">
+    Memory-constrained embedded systems
+  </Card>
+  <Card title="WASM" icon="globe">
+    WebAssembly applications
+  </Card>
+  <Card title="IoT" icon="wifi">
+    IoT devices with limited storage
+  </Card>
+  <Card title="Bootloaders" icon="power-off">
+    Firmware and bootloaders
+  </Card>
+</CardGroup>
+
+### Optimization Strategy
+
+<Info>
+ReleaseSmall uses different optimization strategies than ReleaseFast:
+
+- Prefers function calls over inlining
+- Uses smaller instruction sequences
+- Optimizes for code density
+- May sacrifice some runtime performance
+</Info>
+
+### Size Comparison
+
+<CodeGroup>
+```bash All Modes
+zig build-exe -O Debug program.zig -o program-debug
+zig build-exe -O ReleaseSafe program.zig -o program-safe
+zig build-exe -O ReleaseFast program.zig -o program-fast
+zig build-exe -O ReleaseSmall program.zig -o program-small
+```
+
+```bash Results
+$ ls -lh program-*
+-rwxr-xr-x 1 user user 856K program-debug
+-rwxr-xr-x 1 user user 284K program-safe
+-rwxr-xr-x 1 user user 224K program-fast
+-rwxr-xr-x 1 user user 168K program-small  # Smallest
+```
+</CodeGroup>
+
+## Choosing a Mode
+
+### Decision Tree
+
+```mermaid
+graph TD
+    A[Choose Compilation Mode] --> B{Development?}
+    B -->|Yes| C[Debug]
+    B -->|No| D{Need Safety Checks?}
+    D -->|Yes| E[ReleaseSafe]
+    D -->|No| F{Priority?}
+    F -->|Speed| G[ReleaseFast]
+    F -->|Size| H[ReleaseSmall]
+```
+
+### Recommendations
+
+<Tabs>
+  <Tab title="Development">
+    **Use Debug**
+    
+    - Fast compile times
+    - Full error checking
+    - Easy debugging
+    - Clear stack traces
+  </Tab>
+  <Tab title="Testing">
+    **Use Debug or ReleaseSafe**
+    
+    - Debug: Fastest test execution
+    - ReleaseSafe: Test production optimizations with safety
+  </Tab>
+  <Tab title="Production">
+    **Use ReleaseSafe (recommended)**
+    
+    - Good performance
+    - Runtime safety checks
+    - Graceful error handling
+    - Worth the small performance cost
+    
+    **Or ReleaseFast (if needed)**
+    
+    - Maximum performance
+    - Only after thorough testing
+    - When safety checks are proven unnecessary
+  </Tab>
+  <Tab title="Embedded/WASM">
+    **Use ReleaseSmall**
+    
+    - Minimal binary size
+    - Acceptable performance
+    - Critical when storage is limited
+  </Tab>
+</Tabs>
+
+## Mode-Specific Features
+
+### Stack Traces
+
+<Tabs>
+  <Tab title="Debug">
+    Full stack traces with:
+    - File names
+    - Line numbers
+    - Function names
+    - Inlined function information
+  </Tab>
+  <Tab title="ReleaseSafe">
+    Stack traces available with:
+    - `-fno-strip` for symbols
+    - May be less detailed than Debug
+    - Error return traces included
+  </Tab>
+  <Tab title="ReleaseFast/Small">
+    No stack traces by default.
+    
+    Can enable with:
+    ```bash
+    -ferror-tracing     # Enable error return traces
+    -fno-strip          # Keep debug symbols
+    ```
+  </Tab>
+</Tabs>
+
+### Log Levels
+
+Default log levels by mode (from `std.options.log_level`):
+
+```zig
+pub const std_options: std.Options = .{
+    .log_level = switch (builtin.mode) {
+        .Debug => .debug,              // Show all logs
+        .ReleaseSafe, .ReleaseFast => .info,  // Info and above
+        .ReleaseSmall => .err,         // Errors only
+    },
+};
+```
+
+## Runtime Behavior
+
+### Safety Check Examples
+
+<CodeGroup>
+```zig Integer Overflow
+const std = @import("std");
+
+pub fn main() !void {
+    var x: u8 = 200;
+    var y: u8 = 100;
+    
+    // Debug/ReleaseSafe: Panic
+    // ReleaseFast/Small: Wraps (undefined)
+    const sum = x + y;
+    
+    std.debug.print("{d}\n", .{sum});
+}
+```
+
+```zig Array Bounds
+const std = @import("std");
+
+pub fn main() !void {
+    const array = [_]u32{1, 2, 3, 4, 5};
+    const index: usize = 10;
+    
+    // Debug/ReleaseSafe: Panic
+    // ReleaseFast/Small: Undefined behavior
+    const value = array[index];
+    
+    std.debug.print("{d}\n", .{value});
+}
+```
+
+```zig Null Unwrap
+const std = @import("std");
+
+pub fn main() !void {
+    var maybe_value: ?i32 = null;
+    
+    // Debug/ReleaseSafe: Panic
+    // ReleaseFast/Small: Undefined behavior
+    const value = maybe_value.?;
+    
+    std.debug.print("{d}\n", .{value});
+}
+```
+</CodeGroup>
+
+## Performance Impact
+
+### Benchmark Example
+
+<Info>
+Typical performance differences (varies by workload):
+
+- **Debug:** Baseline (slowest)
+- **ReleaseSafe:** 5-8x faster than Debug
+- **ReleaseFast:** 6-10x faster than Debug (10-20% faster than ReleaseSafe)
+- **ReleaseSmall:** 4-7x faster than Debug (similar to or slower than ReleaseSafe)
+</Info>
+
+## Best Practices
+
+<Note>
+1. **Always develop in Debug mode** - Catch bugs early with safety checks
+2. **Test in ReleaseSafe** - Verify optimizations don't break your code
+3. **Use ReleaseSafe for production by default** - Safety is usually worth the cost
+4. **Only use ReleaseFast when profiled** - Measure before sacrificing safety
+5. **Profile to find bottlenecks** - Optimize algorithms before compilation mode
+6. **Keep Debug builds for debugging** - Even in production environments
+</Note>
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Optimization" icon="rocket" href="/compiler/optimization">
+    Deep dive into optimization levels and strategies
+  </Card>
+  <Card title="Debugging" icon="bug" href="/compiler/debugging">
+    Learn debugging techniques for each mode
+  </Card>
+</CardGroup>
