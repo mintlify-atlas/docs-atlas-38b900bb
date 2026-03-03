@@ -1,0 +1,149 @@
+{
+  "projectType": "general",
+  "projectName": "Zig",
+  "projectDescription": "A general-purpose programming language and toolchain for maintaining robust, optimal, and reusable software.",
+  "theme": "aspen",
+  "primaryColor": "#f7a41d",
+  "lightColor": "#fdb830",
+  "darkColor": "#e69500",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "installation",
+              "quickstart"
+            ]
+          },
+          {
+            "group": "Language Guide",
+            "pages": [
+              "language/basics",
+              "language/types",
+              "language/control-flow",
+              "language/functions",
+              "language/structs-enums",
+              "language/pointers",
+              "language/error-handling",
+              "language/comptime",
+              "language/memory-management",
+              "language/modules"
+            ]
+          },
+          {
+            "group": "Build System",
+            "pages": [
+              "build/build-zig",
+              "build/packages",
+              "build/targets",
+              "build/cross-compilation"
+            ]
+          },
+          {
+            "group": "Standard Library",
+            "pages": [
+              "stdlib/overview",
+              "stdlib/allocators",
+              "stdlib/testing",
+              "stdlib/key-modules"
+            ]
+          },
+          {
+            "group": "Compiler",
+            "pages": [
+              "compiler/cli-reference",
+              "compiler/compilation-modes",
+              "compiler/optimization",
+              "compiler/debugging",
+              "compiler/c-interop"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "API Reference",
+        "groups": [
+          {
+            "group": "Core",
+            "pages": [
+              "api/std",
+              "api/builtin",
+              "api/build"
+            ]
+          },
+          {
+            "group": "Data Structures",
+            "pages": [
+              "api/array-list",
+              "api/hash-map",
+              "api/linked-list",
+              "api/bit-set"
+            ]
+          },
+          {
+            "group": "Memory",
+            "pages": [
+              "api/allocator",
+              "api/heap",
+              "api/arena"
+            ]
+          },
+          {
+            "group": "System",
+            "pages": [
+              "api/fs",
+              "api/io",
+              "api/os",
+              "api/process",
+              "api/thread"
+            ]
+          },
+          {
+            "group": "Utilities",
+            "pages": [
+              "api/fmt",
+              "api/json",
+              "api/crypto",
+              "api/math",
+              "api/time"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Compile-time code execution and metaprogramming",
+    "Manual memory management with allocators",
+    "Cross-compilation to any supported target",
+    "Integrated build system and package manager",
+    "C interoperability without FFI",
+    "Comprehensive standard library",
+    "Fast compilation times",
+    "No hidden control flow or allocations"
+  ],
+  "publicApiSurface": [
+    "zig build",
+    "zig build-exe",
+    "zig build-lib",
+    "zig test",
+    "zig run",
+    "zig fmt",
+    "zig translate-c",
+    "zig cc",
+    "zig c++",
+    "std.ArrayList",
+    "std.HashMap",
+    "std.Allocator",
+    "std.fs",
+    "std.io",
+    "std.mem",
+    "std.Thread",
+    "std.Build",
+    "std.testing"
+  ]
+}
