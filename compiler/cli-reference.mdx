@@ -119,6 +119,16 @@ zig test mytest.zig --test-filter "parse" --test-filter "validate"
 ```
 </CodeGroup>
 
+#### `zig test-obj`
+
+Create object file for unit testing.
+
+```bash
+zig test-obj [options] [files]
+```
+
+Produces a test object file (`.o` or `.obj`) that can be linked with other test code.
+
 #### `zig run`
 
 Create executable and run immediately.
@@ -166,6 +176,16 @@ zig ast-check [files]
 ```
 
 Quickly validates Zig syntax without full semantic analysis.
+
+#### `zig reduce`
+
+Minimize a bug report.
+
+```bash
+zig reduce [options] [files]
+```
+
+Automatically minimizes a Zig source file that triggers a compiler bug, producing the smallest possible reproduction case.
 
 #### `zig translate-c`
 
